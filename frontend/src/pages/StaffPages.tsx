@@ -3,22 +3,19 @@ import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Field } from '../components/Layout'
 import { AdminSalesPanel } from '../components/SalesCharts'
-import { categoryId, money, refName, when } from '../lib/format'
+import { money, refName, when } from '../lib/format'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { clearAuthError, signInStaff } from '../store/slices/authSlice'
 import {
-  createMenu,
   createTable,
   loadCatalog,
-  removeMenu,
   removeTable,
-  saveMenu,
   saveTable,
 } from '../store/slices/catalogSlice'
 import { confirmOrderStatus, loadOrders } from '../store/slices/ordersSlice'
 import { clearPeopleError, loadCustomers, removeCustomer } from '../store/slices/peopleSlice'
 import { canAccess, isStaffRole, roleHomeCopy, roleLabel } from '../lib/roles'
-import type { DiningTable, MenuItem, OrderStatus, TableStatus } from '../types'
+import type { DiningTable, OrderStatus, TableStatus } from '../types'
 import {
   alert,
   btn,
@@ -35,7 +32,6 @@ import {
   panel,
   pill,
   sheet,
-  splitEven,
   stack,
   stats,
   title,
@@ -140,92 +136,6 @@ export function DashboardPage() {
             </tbody>
           </table>
         )}
-      </div>
-    </div>
-  )
-}
-
-export function MenuAdminPage() {
-  const dispatch = useAppDispatch()
-  const { menus, categories, saving, error } = useAppSelector((state) => state.catalog)
-  const [form, setForm] = useState({ name: '', description: '', categoryId: '', price: '' })
-  const [images, setImages] = useState<File[]>([])
-
-  useEffect(() => {
-    void dispatch(loadCatalog())
-  }, [dispatch])
-
-  async function onSubmit(event: FormEvent) {
-    event.preventDefault()
-    const result = await dispatch(
-      createMenu({
-        name: form.name,
-        description: form.description,
-        categoryId: form.categoryId,
-        price: Number(form.price),
-        images,
-      }),
-    )
-    if (createMenu.fulfilled.match(result)) {
-      setForm({ name: '', description: '', categoryId: form.categoryId, price: '' })
-      setImages([])
-    }
-  }
-
-  function patch(item: MenuItem, body: Partial<MenuItem>) {
-    void dispatch(saveMenu({ id: item._id, body }))
-  }
-
-  return (
-    <div className={stack}>
-      <div>
-        <p className={kicker}>Menu</p>
-        <h2 className={title}>Dishes</h2>
-      </div>
-      {error && <p className={alert}>{error}</p>}
-      <form className={`${panel} ${stack}`} onSubmit={onSubmit}>
-        <div className={splitEven}>
-          <Field label="Name"><input value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} required /></Field>
-          <Field label="Price"><input type="number" min="0" step="0.01" value={form.price} onChange={(event) => setForm({ ...form, price: event.target.value })} required /></Field>
-        </div>
-        <Field label="Category">
-          <select value={form.categoryId} onChange={(event) => setForm({ ...form, categoryId: event.target.value })} required>
-            <option value="">Choose</option>
-            {categories.map((category) => (
-              <option key={category._id} value={category._id}>{category.name}</option>
-            ))}
-          </select>
-        </Field>
-        <Field label="Description"><textarea value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></Field>
-        <Field label="Photos">
-          <input type="file" accept="image/*" multiple onChange={(event) => setImages(Array.from(event.target.files ?? []))} />
-        </Field>
-        <button className={`${btn} w-fit`} disabled={saving}>{saving ? 'Saving…' : 'Add dish'}</button>
-      </form>
-      <div className={panel}>
-        <table className={sheet}>
-          <thead><tr><th>Dish</th><th>Price</th><th>Flags</th><th></th></tr></thead>
-          <tbody>
-            {menus.map((item) => (
-              <tr key={item._id}>
-                <td>
-                  <strong>{item.name}</strong>
-                  <div className={muted}>{categories.find((category) => category._id === categoryId(item.category))?.name}</div>
-                </td>
-                <td>{money(item.price)}</td>
-                <td className={stack}>
-                  <button className={`${btnGhost} ${btnSmall}`} onClick={() => patch(item, { isAvailable: item.isAvailable === false })}>
-                    {item.isAvailable === false ? 'Unavailable' : 'Available'}
-                  </button>
-                  <button className={`${btnGhost} ${btnSmall}`} onClick={() => patch(item, { isFeatured: !item.isFeatured })}>
-                    {item.isFeatured ? 'Featured' : 'Feature'}
-                  </button>
-                </td>
-                <td><button className={btnDanger} onClick={() => dispatch(removeMenu(item._id))}>Delete</button></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
       </div>
     </div>
   )

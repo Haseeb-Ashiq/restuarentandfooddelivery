@@ -1,0 +1,306 @@
+import { useEffect, useState } from 'react'
+import type { FormEvent, ReactNode } from 'react'
+import { Dialog, Field } from '../components/Layout'
+import { categoryId, mediaUrl, money } from '../lib/format'
+import { useAppDispatch, useAppSelector } from '../store/hooks'
+import { createMenu, loadCatalog, removeMenu, saveMenu } from '../store/slices/catalogSlice'
+import type { MenuItem } from '../types'
+import { alert, btn, empty, grid, kicker, muted, panel, pill, sheet, stack, title } from '../ui'
+
+type ViewMode = 'list' | 'cards'
+
+const VIEW_KEY = 'rf_menu_view'
+
+function readViewMode(): ViewMode {
+  return localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'cards'
+}
+
+function IconButton({
+  label,
+  active,
+  danger,
+  onClick,
+  children,
+}: {
+  label: string
+  active?: boolean
+  danger?: boolean
+  onClick: () => void
+  children: ReactNode
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+      className={`grid size-9 cursor-pointer place-items-center rounded-full border ${
+        danger
+          ? 'border-red-200 text-danger'
+          : active
+            ? 'border-ink bg-ink text-cream'
+            : 'border-line bg-transparent text-ink'
+      }`}
+    >
+      {children}
+    </button>
+  )
+}
+
+function ListIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+      <path d="M8 7h12M8 12h12M8 17h12" />
+      <path d="M4 7h.01M4 12h.01M4 17h.01" />
+    </svg>
+  )
+}
+
+function CardsIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+      <rect x="4" y="4" width="7" height="7" rx="1.2" />
+      <rect x="13" y="4" width="7" height="7" rx="1.2" />
+      <rect x="4" y="13" width="7" height="7" rx="1.2" />
+      <rect x="13" y="13" width="7" height="7" rx="1.2" />
+    </svg>
+  )
+}
+
+function EyeIcon({ off }: { off?: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+      <path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" />
+      <circle cx="12" cy="12" r="2.6" />
+      {off && <path d="M4 20 20 4" />}
+    </svg>
+  )
+}
+
+function StarIcon({ filled }: { filled?: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" className="size-4" fill={filled ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+      <path d="m12 3.6 2.4 4.9 5.4.8-3.9 3.8.9 5.4L12 15.9 7.2 18.5l.9-5.4L4.2 9.3l5.4-.8L12 3.6Z" />
+    </svg>
+  )
+}
+
+function TrashIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+      <path d="M5 7h14M10 7V5h4v2M8 7l.8 12h6.4L16 7" />
+    </svg>
+  )
+}
+
+function MenuPhoto({ item, className }: { item: MenuItem; className: string }) {
+  const photo = mediaUrl(item.images?.[0])
+  const [failed, setFailed] = useState(false)
+
+  if (!photo || failed) {
+    return (
+      <div className={`grid place-items-center bg-linear-to-br from-[#efe2d0] to-[#d7c3a6] font-serif text-2xl text-ink-soft ${className}`}>
+        {item.name.slice(0, 1)}
+      </div>
+    )
+  }
+
+  return <img className={`object-cover ${className}`} src={photo} alt={item.name} onError={() => setFailed(true)} />
+}
+
+function MenuActions({ item }: { item: MenuItem }) {
+  const dispatch = useAppDispatch()
+  const unavailable = item.isAvailable === false
+
+  return (
+    <div className="flex items-center gap-2">
+      <IconButton
+        label={unavailable ? `Mark ${item.name} available` : `Mark ${item.name} unavailable`}
+        onClick={() => dispatch(saveMenu({ id: item._id, body: { isAvailable: unavailable } }))}
+      >
+        <EyeIcon off={unavailable} />
+      </IconButton>
+      <IconButton
+        label={item.isFeatured ? `Remove ${item.name} from featured` : `Feature ${item.name}`}
+        active={item.isFeatured}
+        onClick={() => dispatch(saveMenu({ id: item._id, body: { isFeatured: !item.isFeatured } }))}
+      >
+        <StarIcon filled={item.isFeatured} />
+      </IconButton>
+      <IconButton label={`Delete ${item.name}`} danger onClick={() => dispatch(removeMenu(item._id))}>
+        <TrashIcon />
+      </IconButton>
+    </div>
+  )
+}
+
+export function MenuAdminPage() {
+  const dispatch = useAppDispatch()
+  const { menus, categories, saving, error } = useAppSelector((state) => state.catalog)
+  const [open, setOpen] = useState(false)
+  const [view, setView] = useState<ViewMode>(readViewMode)
+  const [form, setForm] = useState({ name: '', description: '', categoryId: '', price: '' })
+  const [images, setImages] = useState<File[]>([])
+  const names = new Map(categories.map((category) => [category._id, category.name]))
+
+  useEffect(() => {
+    void dispatch(loadCatalog())
+  }, [dispatch])
+
+  function changeView(next: ViewMode) {
+    setView(next)
+    localStorage.setItem(VIEW_KEY, next)
+  }
+
+  function closeModal() {
+    setOpen(false)
+    setForm({ name: '', description: '', categoryId: '', price: '' })
+    setImages([])
+  }
+
+  async function onSubmit(event: FormEvent) {
+    event.preventDefault()
+    const result = await dispatch(
+      createMenu({
+        name: form.name,
+        description: form.description,
+        categoryId: form.categoryId,
+        price: Number(form.price),
+        images,
+      }),
+    )
+    if (createMenu.fulfilled.match(result)) closeModal()
+  }
+
+  function categoryName(item: MenuItem) {
+    return names.get(categoryId(item.category)) || 'Kitchen'
+  }
+
+  return (
+    <div className={stack}>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className={kicker}>Menu</p>
+          <h2 className={title}>Dishes</h2>
+        </div>
+        <div className="flex items-center gap-2">
+          <IconButton label="List view" active={view === 'list'} onClick={() => changeView('list')}>
+            <ListIcon />
+          </IconButton>
+          <IconButton label="Card view" active={view === 'cards'} onClick={() => changeView('cards')}>
+            <CardsIcon />
+          </IconButton>
+          <button className={btn} onClick={() => setOpen(true)}>
+            Add Menu
+          </button>
+        </div>
+      </div>
+      {error && <p className={alert}>{error}</p>}
+      {menus.length === 0 ? (
+        <p className={empty}>No dishes yet. Add the first menu item.</p>
+      ) : view === 'list' ? (
+        <div className={`${panel} overflow-x-auto`}>
+          <table className={sheet}>
+            <thead>
+              <tr>
+                <th>Photo</th>
+                <th>Dish</th>
+                <th>Price</th>
+                <th>Status</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {menus.map((item) => (
+                <tr key={item._id}>
+                  <td>
+                    <MenuPhoto item={item} className="size-14 rounded-xl" />
+                  </td>
+                  <td>
+                    <strong>{item.name}</strong>
+                    <div className={muted}>{categoryName(item)}</div>
+                  </td>
+                  <td>{money(item.price)}</td>
+                  <td>
+                    <div className="flex flex-wrap gap-1">
+                      <span className={pill(item.isAvailable === false ? 'cancelled' : 'available')}>
+                        {item.isAvailable === false ? 'Unavailable' : 'Available'}
+                      </span>
+                      {item.isFeatured && <span className={pill('ready')}>Featured</span>}
+                    </div>
+                  </td>
+                  <td>
+                    <MenuActions item={item} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <div className={grid}>
+          {menus.map((item) => (
+            <article key={item._id} className="overflow-hidden rounded-2xl border border-line bg-paper shadow-[0_18px_50px_rgba(28,20,16,0.08)]">
+              <MenuPhoto item={item} className="h-40 w-full" />
+              <div className="grid gap-3 p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <strong>{item.name}</strong>
+                    <p className={`${muted} mt-1 text-sm`}>{categoryName(item)}</p>
+                  </div>
+                  <span className="font-serif text-xl">{money(item.price)}</span>
+                </div>
+                <p className={`${muted} text-sm`}>{item.description || 'Prepared to order.'}</p>
+                <div className="flex flex-wrap gap-1">
+                  <span className={pill(item.isAvailable === false ? 'cancelled' : 'available')}>
+                    {item.isAvailable === false ? 'Unavailable' : 'Available'}
+                  </span>
+                  {item.isFeatured && <span className={pill('ready')}>Featured</span>}
+                </div>
+                <MenuActions item={item} />
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+      <Dialog title="Add Menu" open={open} onClose={closeModal}>
+        <form className={stack} onSubmit={onSubmit}>
+          <div className="grid gap-3 md:grid-cols-2">
+            <Field label="Name">
+              <input value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} required />
+            </Field>
+            <Field label="Price">
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                value={form.price}
+                onChange={(event) => setForm({ ...form, price: event.target.value })}
+                required
+              />
+            </Field>
+          </div>
+          <Field label="Category">
+            <select value={form.categoryId} onChange={(event) => setForm({ ...form, categoryId: event.target.value })} required>
+              <option value="">Choose</option>
+              {categories.map((category) => (
+                <option key={category._id} value={category._id}>
+                  {category.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Description">
+            <textarea value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} />
+          </Field>
+          <Field label="Photos">
+            <input type="file" accept="image/*" multiple onChange={(event) => setImages(Array.from(event.target.files ?? []))} />
+          </Field>
+          <button className={`${btn} w-fit`} disabled={saving}>
+            {saving ? 'Saving…' : 'Add Menu'}
+          </button>
+        </form>
+      </Dialog>
+    </div>
+  )
+}

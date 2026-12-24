@@ -5,10 +5,10 @@ import { AccountPage, CustomerLoginPage, OrdersPage, RegisterPage } from './page
 import { CartPage, CheckoutPage } from './pages/CartPages'
 import { HomePage, MenuPage } from './pages/MenuPages'
 import { CategoriesPage } from './pages/CategoriesPage'
+import { MenuAdminPage } from './pages/MenuAdminPage'
 import {
   CustomersPage,
   DashboardPage,
-  MenuAdminPage,
   StaffLoginPage,
   StaffOrdersPage,
   TablesPage,
