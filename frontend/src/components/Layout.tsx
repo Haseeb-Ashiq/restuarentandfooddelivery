@@ -81,6 +81,7 @@ export function StaffLayout() {
     ['/staff/orders', 'Orders', 'orders'],
     ['/staff/customers', 'Guests', 'guests'],
     ['/staff/team', 'Team', 'team'],
+    ['/staff/reports', 'Reports', 'reports'],
   ]
   const visible = links.filter(([, , area]) => canAccess(staff?.role, area))
 

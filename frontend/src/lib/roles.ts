@@ -9,11 +9,12 @@ export type StaffArea =
   | 'ticket'
   | 'guests'
   | 'team'
+  | 'reports'
 
 export const staffRoles: StaffRole[] = ['admin', 'manager', 'waiter', 'cashier']
 
 const access: Record<Exclude<StaffRole, 'customer'>, StaffArea[]> = {
-  admin: ['floor', 'categories', 'menu', 'tables', 'orders', 'ticket', 'guests', 'team'],
+  admin: ['floor', 'categories', 'menu', 'tables', 'orders', 'ticket', 'guests', 'team', 'reports'],
   manager: ['floor', 'categories', 'menu', 'tables', 'orders', 'ticket', 'guests', 'team'],
   waiter: ['floor', 'tables', 'orders', 'ticket', 'guests'],
   cashier: ['floor', 'orders', 'ticket', 'guests'],

@@ -323,4 +323,211 @@ const getSalesStats = async (req, res) => {
 }
 
 
-module.exports = { addOrder, getOrders, getOrder, deleteOrder, updateOrderStatus, getSalesStats }
+function parseDay(value) {
+    return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : '';
+}
+
+function dayStart(date, tzOffset) {
+    const [year, month, day] = date.split('-').map(Number);
+    return new Date(Date.UTC(year, month - 1, day) + tzOffset * 60 * 1000);
+}
+
+function monthsInRange(from, to) {
+    const [fromYear, fromMonth] = from.split('-').map(Number);
+    const [toYear, toMonth] = to.split('-').map(Number);
+    const months = [];
+    let year = fromYear;
+    let month = fromMonth;
+    while (year < toYear || (year === toYear && month <= toMonth)) {
+        months.push({ year, month });
+        month += 1;
+        if (month > 12) {
+            month = 1;
+            year += 1;
+        }
+    }
+    return months;
+}
+
+function daysInMonthRange(year, month, from, to) {
+    const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+    const [fromYear, fromMonth, fromDay] = from.split('-').map(Number);
+    const [toYear, toMonth, toDay] = to.split('-').map(Number);
+    const startDay = year === fromYear && month === fromMonth ? fromDay : 1;
+    const endDay = year === toYear && month === toMonth ? toDay : lastDay;
+    const days = [];
+    for (let day = startDay; day <= endDay; day += 1) {
+        days.push(day);
+    }
+    return days;
+}
+
+function monthLabel(year, month) {
+    return new Date(Date.UTC(year, month - 1, 1)).toLocaleString('en-US', {
+        month: 'short',
+        year: 'numeric',
+        timeZone: 'UTC',
+    });
+}
+
+const getSalesReport = async (req, res) => {
+    try {
+        const staff = await userModels.findById(req._user?._id).select('role').exec();
+        if (!staff || staff.role !== 'admin') {
+            return res.status(403).json({ message: 'Only admin can generate reports.' });
+        }
+
+        const from = parseDay(req.query.from);
+        const to = parseDay(req.query.to);
+        if (!from || !to) {
+            return res.status(400).json({ message: 'Choose a start date and an end date.' });
+        }
+        if (from > to) {
+            return res.status(400).json({ message: 'The start date must be on or before the end date.' });
+        }
+
+        const tzOffset = Number.parseInt(req.query.tzOffset, 10);
+        const offset = Number.isFinite(tzOffset) ? tzOffset : 0;
+        const timezone = timezoneFromOffset(offset);
+        const rangeStart = dayStart(from, offset);
+        const rangeEnd = new Date(dayStart(to, offset).getTime() + 24 * 60 * 60 * 1000);
+        const inRange = { createdAt: { $gte: rangeStart, $lt: rangeEnd } };
+        const sold = { ...inRange, status: { $ne: 'cancelled' } };
+
+        const [revenueAgg, monthlyAgg, dailyAgg, statusAgg, typeAgg, monthStatusAgg, monthTypeAgg] = await Promise.all([
+            orderModels.aggregate([
+                { $match: sold },
+                { $group: { _id: null, revenue: { $sum: '$subtotal' }, orders: { $sum: 1 } } },
+            ]),
+            orderModels.aggregate([
+                { $match: sold },
+                {
+                    $group: {
+                        _id: {
+                            year: { $year: { date: '$createdAt', timezone } },
+                            month: { $month: { date: '$createdAt', timezone } },
+                        },
+                        revenue: { $sum: '$subtotal' },
+                        orders: { $sum: 1 },
+                    },
+                },
+            ]),
+            orderModels.aggregate([
+                { $match: sold },
+                {
+                    $group: {
+                        _id: {
+                            year: { $year: { date: '$createdAt', timezone } },
+                            month: { $month: { date: '$createdAt', timezone } },
+                            day: { $dayOfMonth: { date: '$createdAt', timezone } },
+                        },
+                        revenue: { $sum: '$subtotal' },
+                        orders: { $sum: 1 },
+                    },
+                },
+            ]),
+            orderModels.aggregate([
+                { $match: inRange },
+                { $group: { _id: '$status', orders: { $sum: 1 } } },
+            ]),
+            orderModels.aggregate([
+                { $match: inRange },
+                { $group: { _id: '$orderType', orders: { $sum: 1 } } },
+            ]),
+            orderModels.aggregate([
+                { $match: inRange },
+                {
+                    $group: {
+                        _id: {
+                            year: { $year: { date: '$createdAt', timezone } },
+                            month: { $month: { date: '$createdAt', timezone } },
+                            status: '$status',
+                        },
+                        orders: { $sum: 1 },
+                    },
+                },
+            ]),
+            orderModels.aggregate([
+                { $match: inRange },
+                {
+                    $group: {
+                        _id: {
+                            year: { $year: { date: '$createdAt', timezone } },
+                            month: { $month: { date: '$createdAt', timezone } },
+                            orderType: '$orderType',
+                        },
+                        orders: { $sum: 1 },
+                    },
+                },
+            ]),
+        ]);
+
+        const monthlyMap = new Map(monthlyAgg.map((row) => [`${row._id.year}-${row._id.month}`, row]));
+        const dailyMap = new Map(dailyAgg.map((row) => [`${row._id.year}-${row._id.month}-${row._id.day}`, row]));
+        const months = monthsInRange(from, to);
+        const monthSales = months.map(({ year, month }) => {
+            const row = monthlyMap.get(`${year}-${month}`);
+            return {
+                year,
+                month,
+                label: monthLabel(year, month),
+                revenue: row?.revenue || 0,
+                orders: row?.orders || 0,
+            };
+        });
+        const monthCharts = months.map(({ year, month }) => {
+            const row = monthlyMap.get(`${year}-${month}`);
+            const dailySales = daysInMonthRange(year, month, from, to).map((day) => {
+                const daily = dailyMap.get(`${year}-${month}-${day}`);
+                return {
+                    year,
+                    month,
+                    day,
+                    label: String(day),
+                    revenue: daily?.revenue || 0,
+                    orders: daily?.orders || 0,
+                };
+            });
+            return {
+                year,
+                month,
+                label: monthLabel(year, month),
+                revenue: row?.revenue || 0,
+                orders: row?.orders || 0,
+                dailySales,
+                statusBreakdown: ORDER_STATUSES.map((status) => ({
+                    status,
+                    orders: monthStatusAgg.find((item) => item._id.year === year && item._id.month === month && item._id.status === status)?.orders || 0,
+                })),
+                typeBreakdown: ORDER_TYPES.map((orderType) => ({
+                    orderType,
+                    orders: monthTypeAgg.find((item) => item._id.year === year && item._id.month === month && item._id.orderType === orderType)?.orders || 0,
+                })),
+            };
+        });
+
+        return res.status(200).json({
+            data: {
+                from,
+                to,
+                revenue: revenueAgg[0]?.revenue || 0,
+                orders: revenueAgg[0]?.orders || 0,
+                monthSales,
+                monthCharts,
+                statusBreakdown: ORDER_STATUSES.map((status) => ({
+                    status,
+                    orders: statusAgg.find((row) => row._id === status)?.orders || 0,
+                })),
+                typeBreakdown: ORDER_TYPES.map((orderType) => ({
+                    orderType,
+                    orders: typeAgg.find((row) => row._id === orderType)?.orders || 0,
+                })),
+            },
+        });
+    } catch (error) {
+        return res.status(500).json(error.message);
+    }
+}
+
+
+module.exports = { addOrder, getOrders, getOrder, deleteOrder, updateOrderStatus, getSalesStats, getSalesReport }

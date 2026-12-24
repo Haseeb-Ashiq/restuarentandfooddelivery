@@ -1,5 +1,5 @@
 import { api } from './client'
-import type { Category, DiningTable, MenuItem, Order, OrderType, Pagination, SalesStats } from '../types'
+import type { Category, DiningTable, MenuItem, Order, OrderType, Pagination, SalesReport, SalesStats } from '../types'
 
 export async function fetchCategories() {
   const { data } = await api.get('/api/v1/catagory/get-catagories')
@@ -96,6 +96,13 @@ export async function fetchSalesStats() {
     params: { tzOffset: new Date().getTimezoneOffset() },
   })
   return data.data as SalesStats
+}
+
+export async function fetchSalesReport(from: string, to: string) {
+  const { data } = await api.get('/api/v1/order/sales-report', {
+    params: { from, to, tzOffset: new Date().getTimezoneOffset() },
+  })
+  return data.data as SalesReport
 }
 
 export async function updateOrderStatus(id: string, status: Order['status'], cancelReason?: string) {

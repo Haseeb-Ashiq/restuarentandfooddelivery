@@ -108,8 +108,20 @@ export interface SalesPoint {
   revenue: number
   orders: number
   hour?: number
+  day?: number
   year?: number
   month?: number
+}
+
+export interface MonthChart {
+  year: number
+  month: number
+  label: string
+  revenue: number
+  orders: number
+  dailySales: SalesPoint[]
+  statusBreakdown: { status: OrderStatus; orders: number }[]
+  typeBreakdown: { orderType: OrderType; orders: number }[]
 }
 
 export interface SalesStats {
@@ -123,6 +135,17 @@ export interface SalesStats {
   }
   todaySales: SalesPoint[]
   monthSales: SalesPoint[]
+  statusBreakdown: { status: OrderStatus; orders: number }[]
+  typeBreakdown: { orderType: OrderType; orders: number }[]
+}
+
+export interface SalesReport {
+  from: string
+  to: string
+  revenue: number
+  orders: number
+  monthSales: SalesPoint[]
+  monthCharts: MonthChart[]
   statusBreakdown: { status: OrderStatus; orders: number }[]
   typeBreakdown: { orderType: OrderType; orders: number }[]
 }

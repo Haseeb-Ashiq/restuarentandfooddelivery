@@ -1,5 +1,5 @@
 const express = require('express');
-const { addOrder, getOrders, updateOrderStatus, getSalesStats } = require('../controllers/order.controller');
+const { addOrder, getOrders, updateOrderStatus, getSalesStats, getSalesReport } = require('../controllers/order.controller');
 const { authMiddleware } = require('../middlewares/auth.middleware');
 // const { addTable, getTables, getTable, updateTable, deleteTable } = require('../controllers/table.controller');
 
@@ -7,6 +7,7 @@ orderRouter = express.Router();
 
 orderRouter.post('/add-order', addOrder);
 orderRouter.get('/sales-stats', authMiddleware, getSalesStats);
+orderRouter.get('/sales-report', authMiddleware, getSalesReport);
 orderRouter.get('/get-orders', getOrders);
 orderRouter.patch('/update-status/:id', authMiddleware, updateOrderStatus);
 // orderRouter.get('/get-table/:id', authMiddleware, getTable);

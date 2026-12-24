@@ -41,7 +41,7 @@ function ticketLabel(count: number) {
   return `${count} ${count === 1 ? 'ticket' : 'tickets'}`
 }
 
-const STATUS_COLORS: Record<OrderStatus, string> = {
+export const STATUS_COLORS: Record<OrderStatus, string> = {
   pending: '#c47a2c',
   preparing: '#c4512c',
   ready: '#24456d',
@@ -50,7 +50,7 @@ const STATUS_COLORS: Record<OrderStatus, string> = {
   cancelled: '#9d2c2c',
 }
 
-const TYPE_COLORS: Record<OrderType, string> = {
+export const TYPE_COLORS: Record<OrderType, string> = {
   'dine-in': '#c4512c',
   takeaway: '#c47a2c',
   delivery: '#24456d',
@@ -80,7 +80,7 @@ function percent(value: number, total: number) {
   return `${amount % 1 === 0 ? amount.toFixed(0) : amount.toFixed(1)}%`
 }
 
-function PieChart({ slices, caption }: { slices: PieSlice[]; caption: string }) {
+export function PieChart({ slices, caption }: { slices: PieSlice[]; caption: string }) {
   const total = slices.reduce((sum, slice) => sum + slice.value, 0)
   const visible = slices.filter((slice) => slice.value > 0)
 
@@ -143,7 +143,7 @@ function PieChart({ slices, caption }: { slices: PieSlice[]; caption: string }) 
   )
 }
 
-function BarChart({
+export function BarChart({
   points,
   caption,
   xTitle,
@@ -186,12 +186,12 @@ function BarChart({
                 style={{ top: `calc(2.5rem + ${(max - tick) / max} * (100% - 2.5rem))` }}
               />
             ))}
-            <div className="absolute inset-x-0 top-10 bottom-0 flex items-end gap-1">
+            <div className={`absolute inset-x-0 top-10 bottom-0 flex items-end gap-1 ${points.length === 1 ? 'justify-center' : ''}`}>
               {points.map((point, index) => {
                 const height = point.revenue > 0 ? Math.max((point.revenue / max) * 100, 4) : 0
                 const tick = formatTick ? formatTick(point, index) : point.label
                 return (
-                  <div key={point.label} className="relative h-full min-w-0 flex-1">
+                  <div key={point.label} className={`relative h-full min-w-0 ${points.length === 1 ? 'w-24 flex-none' : 'flex-1'}`}>
                     {point.revenue > 0 && (
                       <span
                         className="absolute left-1/2 z-10 w-max -translate-x-1/2 text-center text-[0.65rem] font-medium leading-tight text-ink"
@@ -214,12 +214,12 @@ function BarChart({
               })}
             </div>
           </div>
-          <div className="mt-2 flex gap-1 text-[0.65rem] text-bark">
+          <div className={`mt-2 flex gap-1 text-[0.65rem] text-bark ${points.length === 1 ? 'justify-center' : ''}`}>
             {points.map((point, index) => {
               const tick = formatTick ? formatTick(point, index) : point.label
               const show = points.length <= 12 || index % 3 === 0
               return (
-                <span key={point.label} className="min-w-0 flex-1 text-center leading-tight">
+                <span key={point.label} className={`min-w-0 text-center leading-tight ${points.length === 1 ? 'w-40 flex-none' : 'flex-1'}`}>
                   {show ? tick : ''}
                 </span>
               )

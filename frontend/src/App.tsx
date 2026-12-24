@@ -13,6 +13,7 @@ import {
   StaffOrdersPage,
   TablesPage,
 } from './pages/StaffPages'
+import { ReportsPage } from './pages/ReportsPage'
 import { StaffTicketPage } from './pages/StaffTicketPage'
 import { TeamPage } from './pages/TeamPage'
 
@@ -48,6 +49,7 @@ export default function App() {
         <Route path="orders" element={<RequireArea area="orders"><StaffOrdersPage /></RequireArea>} />
         <Route path="customers" element={<RequireArea area="guests"><CustomersPage /></RequireArea>} />
         <Route path="team" element={<RequireArea area="team"><TeamPage /></RequireArea>} />
+        <Route path="reports" element={<RequireArea area="reports"><ReportsPage /></RequireArea>} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
