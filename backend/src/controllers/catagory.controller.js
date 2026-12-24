@@ -67,11 +67,21 @@ const getCatagory = async (req, res) => {
 const updateCatagory = async (req, res) => {
     try {
         const id = req.params.id;
-        if (!isCatagoryExist({ _id: id })) throw new Error("Catagory not found.")
-        const updatedCatagory = await catagoryModels.findByIdAndUpdate(id, { ...req.body }, { new: true }).exec();
-        return res.status(200).json({ data: { updatedCatagory } })
+        const existing = await catagoryModels.findById(id).exec();
+        if (!existing) return res.status(404).json("Catagory not found.");
+        const updates = {};
+        if (typeof req.body.name === "string") updates.name = req.body.name;
+        if (typeof req.body.description === "string") updates.description = req.body.description;
+        if (req.body.isActive !== undefined) {
+            updates.isActive = req.body.isActive === true || req.body.isActive === "true";
+        }
+        if (req.file) {
+            updates.image = { name: req.file.originalname, url: `localhost:5000/public/${req.file.filename}` };
+        }
+        const updatedCatagory = await catagoryModels.findByIdAndUpdate(id, updates, { new: true }).exec();
+        return res.status(200).json({ data: { updatedCatagory } });
     } catch (error) {
-        return res.status(500).json(error.message)
+        return res.status(500).json(error.message);
     }
 }
 

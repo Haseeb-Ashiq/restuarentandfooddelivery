@@ -15,7 +15,15 @@ export async function addCategory(input: { name: string; description: string; im
   return data.data.catagory as Category
 }
 
-export async function updateCategory(id: string, body: Partial<Category>) {
+export async function updateCategory(id: string, body: Partial<Category>, image?: File | null) {
+  if (image) {
+    const form = new FormData()
+    if (body.name !== undefined) form.append('name', body.name)
+    if (body.description !== undefined) form.append('description', body.description)
+    form.append('image', image)
+    const { data } = await api.patch(`/api/v1/catagory/update-catagory/${id}`, form)
+    return data.data.updatedCatagory as Category
+  }
   const { data } = await api.patch(`/api/v1/catagory/update-catagory/${id}`, body)
   return data.data.updatedCatagory as Category
 }

@@ -28,6 +28,6 @@ catagoryRouter = express.Router();
 catagoryRouter.post('/add-catagory', upload.single('image'), addCatagory);
 catagoryRouter.get('/get-catagories', getCatagories);
 catagoryRouter.get('/get-catagory/:id', authMiddleware, getCatagory);
-catagoryRouter.patch('/update-catagory/:id', authMiddleware, updateCatagory);
+catagoryRouter.patch('/update-catagory/:id', authMiddleware, upload.single('image'), updateCatagory);
 catagoryRouter.delete('/delete-catagory/:id', authMiddleware, deleteCatagory);
 module.exports = catagoryRouter;

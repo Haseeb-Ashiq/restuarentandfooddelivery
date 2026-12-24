@@ -60,9 +60,9 @@ export const createCategory = createAsyncThunk(
 
 export const saveCategory = createAsyncThunk(
   'catalog/category/save',
-  async (input: { id: string; body: Partial<Category> }, { rejectWithValue }) => {
+  async (input: { id: string; body: Partial<Category>; image?: File | null }, { rejectWithValue }) => {
     try {
-      return await updateCategory(input.id, input.body)
+      return await updateCategory(input.id, input.body, input.image)
     } catch (error) {
       return rejectWithValue(errorMessage(error))
     }
@@ -188,12 +188,18 @@ const catalogSlice = createSlice({
         state.saving = false
         state.error = String(action.payload)
       })
+      .addCase(saveCategory.pending, (state) => {
+        state.saving = true
+        state.error = null
+      })
       .addCase(saveCategory.fulfilled, (state, action) => {
+        state.saving = false
         state.categories = state.categories.map((item) =>
           item._id === action.payload._id ? action.payload : item,
         )
       })
       .addCase(saveCategory.rejected, (state, action) => {
+        state.saving = false
         state.error = String(action.payload)
       })
       .addCase(removeCategory.fulfilled, (state, action) => {

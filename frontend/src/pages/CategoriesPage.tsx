@@ -83,6 +83,15 @@ function EyeIcon({ off }: { off?: boolean }) {
   )
 }
 
+function PencilIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+      <path d="M4 20h4l11-11-4-4L4 16v4Z" />
+      <path d="m13.5 6.5 4 4" />
+    </svg>
+  )
+}
+
 function TrashIcon() {
   return (
     <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
@@ -106,12 +115,15 @@ function CategoryPhoto({ category, className }: { category: Category; className:
   return <img className={`object-cover ${className}`} src={photo} alt={category.name} onError={() => setFailed(true)} />
 }
 
-function CategoryActions({ category }: { category: Category }) {
+function CategoryActions({ category, onEdit }: { category: Category; onEdit: (category: Category) => void }) {
   const dispatch = useAppDispatch()
   const hidden = category.isActive === false
 
   return (
     <div className="flex items-center gap-2">
+      <IconButton label={`Edit ${category.name}`} onClick={() => onEdit(category)}>
+        <PencilIcon />
+      </IconButton>
       <IconButton
         label={hidden ? `Show ${category.name}` : `Hide ${category.name}`}
         onClick={() => dispatch(saveCategory({ id: category._id, body: { isActive: hidden } }))}
@@ -129,6 +141,7 @@ export function CategoriesPage() {
   const dispatch = useAppDispatch()
   const { categories, saving, error } = useAppSelector((state) => state.catalog)
   const [open, setOpen] = useState(false)
+  const [editing, setEditing] = useState<Category | null>(null)
   const [view, setView] = useState<ViewMode>(readViewMode)
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
@@ -145,13 +158,35 @@ export function CategoriesPage() {
 
   function closeModal() {
     setOpen(false)
+    setEditing(null)
     setName('')
     setDescription('')
     setImage(null)
   }
 
+  function openAdd() {
+    setEditing(null)
+    setName('')
+    setDescription('')
+    setImage(null)
+    setOpen(true)
+  }
+
+  function openEdit(category: Category) {
+    setEditing(category)
+    setName(category.name)
+    setDescription(category.description ?? '')
+    setImage(null)
+    setOpen(true)
+  }
+
   async function onSubmit(event: FormEvent) {
     event.preventDefault()
+    if (editing) {
+      const result = await dispatch(saveCategory({ id: editing._id, body: { name, description }, image }))
+      if (saveCategory.fulfilled.match(result)) closeModal()
+      return
+    }
     if (!image) return
     const result = await dispatch(createCategory({ name, description, image }))
     if (createCategory.fulfilled.match(result)) closeModal()
@@ -171,7 +206,7 @@ export function CategoriesPage() {
           <IconButton label="Card view" active={view === 'cards'} onClick={() => changeView('cards')}>
             <CardsIcon />
           </IconButton>
-          <button className={btn} onClick={() => setOpen(true)}>
+          <button className={btn} onClick={openAdd}>
             Add category
           </button>
         </div>
@@ -213,7 +248,7 @@ export function CategoriesPage() {
                     </span>
                   </td>
                   <td>
-                    <CategoryActions category={category} />
+                    <CategoryActions category={category} onEdit={openEdit} />
                   </td>
                 </tr>
               ))}
@@ -235,25 +270,37 @@ export function CategoriesPage() {
                     {category.isActive === false ? 'Hidden' : 'Shown'}
                   </span>
                 </div>
-                <CategoryActions category={category} />
+                <CategoryActions category={category} onEdit={openEdit} />
               </div>
             </article>
           ))}
         </div>
       )}
-      <Dialog title="Add category" open={open} onClose={closeModal}>
+      <Dialog title={editing ? 'Edit category' : 'Add category'} open={open} onClose={closeModal}>
         <form className={stack} onSubmit={onSubmit}>
           <Field label="Name">
             <input value={name} onChange={(event) => setName(event.target.value)} required />
           </Field>
-          <Field label="Photo">
-            <input type="file" accept="image/*" onChange={(event) => setImage(event.target.files?.[0] ?? null)} required />
+          {editing && (
+            <div className="flex items-center gap-3">
+              <CategoryPhoto category={editing} className="size-16 rounded-xl" />
+              <p className={muted}>Current photo. Choose a new file only if you want to replace it.</p>
+            </div>
+          )}
+          <Field label={editing ? 'Replace photo' : 'Photo'}>
+            <input
+              key={editing?._id ?? 'new'}
+              type="file"
+              accept="image/*"
+              onChange={(event) => setImage(event.target.files?.[0] ?? null)}
+              required={!editing}
+            />
           </Field>
           <Field label="Description">
             <textarea value={description} onChange={(event) => setDescription(event.target.value)} />
           </Field>
           <button className={`${btn} w-fit`} disabled={saving}>
-            {saving ? 'Saving…' : 'Add category'}
+            {saving ? 'Saving…' : editing ? 'Save changes' : 'Add category'}
           </button>
         </form>
       </Dialog>
