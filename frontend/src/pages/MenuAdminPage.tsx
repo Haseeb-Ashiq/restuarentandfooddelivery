@@ -5,9 +5,10 @@ import { categoryId, mediaUrl, money } from '../lib/format'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { createMenu, loadCatalog, removeMenu, saveMenu } from '../store/slices/catalogSlice'
 import type { MenuItem } from '../types'
-import { alert, btn, empty, grid, kicker, muted, panel, pill, sheet, stack, title } from '../ui'
+import { alert, btn, chip, control, empty, grid, kicker, muted, panel, pill, sheet, stack, title } from '../ui'
 
 type ViewMode = 'list' | 'cards'
+type AvailabilityFilter = 'all' | 'available' | 'unavailable'
 
 const VIEW_KEY = 'rf_menu_view'
 
@@ -141,7 +142,21 @@ export function MenuAdminPage() {
   const [view, setView] = useState<ViewMode>(readViewMode)
   const [form, setForm] = useState({ name: '', description: '', categoryId: '', price: '' })
   const [images, setImages] = useState<File[]>([])
+  const [query, setQuery] = useState('')
+  const [categoryFilter, setCategoryFilter] = useState('all')
+  const [availability, setAvailability] = useState<AvailabilityFilter>('all')
+  const [featuredOnly, setFeaturedOnly] = useState(false)
   const names = new Map(categories.map((category) => [category._id, category.name]))
+  const visible = menus.filter((item) => {
+    const haystack = `${item.name} ${item.description ?? ''} ${names.get(categoryId(item.category)) ?? ''}`.toLowerCase()
+    const matchesQuery = haystack.includes(query.trim().toLowerCase())
+    const matchesCategory = categoryFilter === 'all' || categoryId(item.category) === categoryFilter
+    const matchesAvailability =
+      availability === 'all' ||
+      (availability === 'available' ? item.isAvailable !== false : item.isAvailable === false)
+    const matchesFeatured = !featuredOnly || item.isFeatured === true
+    return matchesQuery && matchesCategory && matchesAvailability && matchesFeatured
+  })
 
   useEffect(() => {
     void dispatch(loadCatalog())
@@ -196,8 +211,48 @@ export function MenuAdminPage() {
         </div>
       </div>
       {error && <p className={alert}>{error}</p>}
+      <div className={`${panel} grid gap-3`}>
+        <input
+          className={control}
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder="Search dishes"
+          aria-label="Search dishes"
+        />
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className={chip(categoryFilter === 'all')} onClick={() => setCategoryFilter('all')}>
+            All
+          </button>
+          {categories.map((category) => (
+            <button
+              key={category._id}
+              type="button"
+              className={chip(categoryFilter === category._id)}
+              onClick={() => setCategoryFilter(category._id)}
+            >
+              {category.name}
+            </button>
+          ))}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className={chip(availability === 'all')} onClick={() => setAvailability('all')}>
+            All status
+          </button>
+          <button type="button" className={chip(availability === 'available')} onClick={() => setAvailability('available')}>
+            Available
+          </button>
+          <button type="button" className={chip(availability === 'unavailable')} onClick={() => setAvailability('unavailable')}>
+            Unavailable
+          </button>
+          <button type="button" className={chip(featuredOnly)} onClick={() => setFeaturedOnly((value) => !value)}>
+            Featured
+          </button>
+        </div>
+      </div>
       {menus.length === 0 ? (
         <p className={empty}>No dishes yet. Add the first menu item.</p>
+      ) : visible.length === 0 ? (
+        <p className={empty}>No dishes match that search or filter.</p>
       ) : view === 'list' ? (
         <div className={`${panel} overflow-x-auto`}>
           <table className={sheet}>
@@ -211,7 +266,7 @@ export function MenuAdminPage() {
               </tr>
             </thead>
             <tbody>
-              {menus.map((item) => (
+              {visible.map((item) => (
                 <tr key={item._id}>
                   <td>
                     <MenuPhoto item={item} className="size-14 rounded-xl" />
@@ -239,7 +294,7 @@ export function MenuAdminPage() {
         </div>
       ) : (
         <div className={grid}>
-          {menus.map((item) => (
+          {visible.map((item) => (
             <article key={item._id} className="overflow-hidden rounded-2xl border border-line bg-paper shadow-[0_18px_50px_rgba(28,20,16,0.08)]">
               <MenuPhoto item={item} className="h-40 w-full" />
               <div className="grid gap-3 p-4">
