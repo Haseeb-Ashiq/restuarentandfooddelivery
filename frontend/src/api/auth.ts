@@ -18,8 +18,16 @@ export async function registerStaff(body: {
   password: string
   role: string
   phone?: string
+  image?: File | null
 }) {
-  const { data } = await api.post('/api/v1/user/register', body)
+  const form = new FormData()
+  form.append('name', body.name)
+  form.append('email', body.email)
+  form.append('password', body.password)
+  form.append('role', body.role)
+  if (body.phone) form.append('phone', body.phone)
+  if (body.image) form.append('image', body.image)
+  const { data } = await api.post('/api/v1/user/register', form)
   return withoutSecrets(data.data.user as StaffUser & { password?: string })
 }
 
@@ -28,7 +36,24 @@ export async function fetchUsers() {
   return data.data.users as StaffUser[]
 }
 
-export async function updateUser(id: string, body: Partial<StaffUser>) {
+export async function fetchUser(id: string) {
+  const { data } = await api.get(`/api/v1/user/get-user/${id}`)
+  const user = withoutSecrets(data.data.user as StaffUser & { password?: string; token?: string })
+  delete user.token
+  return user
+}
+
+export async function updateUser(id: string, body: Partial<StaffUser>, image?: File | null) {
+  if (image) {
+    const form = new FormData()
+    if (body.name !== undefined) form.append('name', body.name)
+    if (body.phone !== undefined) form.append('phone', body.phone ?? '')
+    if (body.role !== undefined) form.append('role', body.role)
+    if (body.email !== undefined) form.append('email', body.email)
+    form.append('image', image)
+    const { data } = await api.patch(`/api/v1/user/update-user/${id}`, form)
+    return data.data.updatedUser as StaffUser
+  }
   const { data } = await api.patch(`/api/v1/user/update-user/${id}`, body)
   return data.data.updatedUser as StaffUser
 }

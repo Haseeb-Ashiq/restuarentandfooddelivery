@@ -16,6 +16,7 @@ import {
 import { ReportsPage } from './pages/ReportsPage'
 import { StaffTicketPage } from './pages/StaffTicketPage'
 import { TeamPage } from './pages/TeamPage'
+import { TeamProfilePage } from './pages/TeamProfilePage'
 
 export default function App() {
   return (
@@ -49,6 +50,7 @@ export default function App() {
         <Route path="orders" element={<RequireArea area="orders"><StaffOrdersPage /></RequireArea>} />
         <Route path="customers" element={<RequireArea area="guests"><CustomersPage /></RequireArea>} />
         <Route path="team" element={<RequireArea area="team"><TeamPage /></RequireArea>} />
+        <Route path="team/:id" element={<RequireArea area="team"><TeamProfilePage /></RequireArea>} />
         <Route path="reports" element={<RequireArea area="reports"><ReportsPage /></RequireArea>} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

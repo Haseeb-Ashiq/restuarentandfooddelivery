@@ -18,6 +18,7 @@ export interface StaffUser {
   email: string
   role: StaffRole
   phone?: string
+  image?: { name?: string; url?: string }
   isActive?: boolean
   token?: string
   createdAt?: string

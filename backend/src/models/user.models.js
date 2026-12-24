@@ -10,6 +10,7 @@ const userSchema = new mongoose.Schema({
     default: 'customer' 
   },
   phone: { type: String, trim: true },
+  image: { name: { type: String }, url: { type: String } },
   token:{type:String},
   isActive: { type: Boolean, default: true }
 }, { timestamps: true });

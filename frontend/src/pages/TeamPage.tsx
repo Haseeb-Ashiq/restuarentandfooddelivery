@@ -1,18 +1,182 @@
 import { useEffect, useState } from 'react'
-import type { FormEvent } from 'react'
-import { Field } from '../components/Layout'
+import type { FormEvent, ReactNode } from 'react'
+import { Link } from 'react-router-dom'
+import { Dialog, Field } from '../components/Layout'
+import { mediaUrl } from '../lib/format'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { clearPeopleError, createUser, loadUsers, removeUser, saveUser } from '../store/slices/peopleSlice'
-import type { StaffRole } from '../types'
-import { alert, btn, btnDanger, btnGhost, btnSmall, kicker, panel, sheet, splitEven, stack, title } from '../ui'
+import type { StaffRole, StaffUser } from '../types'
+import { alert, btn, btnGhost, btnSmall, empty, grid, kicker, muted, panel, pill, sheet, stack, title } from '../ui'
 
 const roles: StaffRole[] = ['admin', 'manager', 'waiter', 'cashier']
+const VIEW_KEY = 'rf_team_view'
+
+type ViewMode = 'list' | 'cards'
+
+function readViewMode(): ViewMode {
+  return localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'cards'
+}
+
+function IconButton({
+  label,
+  active,
+  danger,
+  onClick,
+  children,
+}: {
+  label: string
+  active?: boolean
+  danger?: boolean
+  onClick: () => void
+  children: ReactNode
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+      className={`grid size-9 cursor-pointer place-items-center rounded-full border ${
+        danger
+          ? 'border-red-200 text-danger'
+          : active
+            ? 'border-ink bg-ink text-cream'
+            : 'border-line bg-transparent text-ink'
+      }`}
+    >
+      {children}
+    </button>
+  )
+}
+
+function ListIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+      <path d="M8 7h12M8 12h12M8 17h12" />
+      <path d="M4 7h.01M4 12h.01M4 17h.01" />
+    </svg>
+  )
+}
+
+function CardsIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+      <rect x="4" y="4" width="7" height="7" rx="1.2" />
+      <rect x="13" y="4" width="7" height="7" rx="1.2" />
+      <rect x="4" y="13" width="7" height="7" rx="1.2" />
+      <rect x="13" y="13" width="7" height="7" rx="1.2" />
+    </svg>
+  )
+}
+
+function PencilIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+      <path d="M4 20h4l11-11-4-4L4 16v4Z" />
+      <path d="m13.5 6.5 4 4" />
+    </svg>
+  )
+}
+
+function CheckIcon({ off }: { off?: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+      <circle cx="12" cy="12" r="8" />
+      {off ? <path d="M8 12h8" /> : <path d="m8.5 12.2 2.3 2.3 4.7-5" />}
+    </svg>
+  )
+}
+
+function ProfileIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+      <circle cx="12" cy="8" r="3.2" />
+      <path d="M5.5 19c1.2-3.2 3.5-4.8 6.5-4.8S17.3 15.8 18.5 19" />
+    </svg>
+  )
+}
+
+function TrashIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+      <path d="M5 7h14M10 7V5h4v2M8 7l.8 12h6.4L16 7" />
+    </svg>
+  )
+}
+
+function TeamPhoto({ user, className }: { user: StaffUser; className: string }) {
+  const photo = mediaUrl(user.image?.url)
+  const [failed, setFailed] = useState(false)
+
+  if (!photo || failed) {
+    return (
+      <div className={`grid place-items-center bg-linear-to-br from-[#efe2d0] to-[#d7c3a6] font-serif text-2xl text-ink-soft ${className}`}>
+        {user.name.slice(0, 1)}
+      </div>
+    )
+  }
+
+  return <img className={`object-cover object-center ${className}`} src={photo} alt={user.name} onError={() => setFailed(true)} />
+}
+
+function TeamActions({
+  user,
+  allowed,
+  canDelete,
+  onEdit,
+}: {
+  user: StaffUser
+  allowed: boolean
+  canDelete: boolean
+  onEdit: (user: StaffUser) => void
+}) {
+  const dispatch = useAppDispatch()
+  const pending = user.isActive === false
+
+  return (
+    <div className="flex items-center gap-2">
+      <Link
+        to={`/staff/team/${user._id}`}
+        aria-label={`View ${user.name} profile`}
+        title={`View ${user.name} profile`}
+        className="grid size-9 cursor-pointer place-items-center rounded-full border border-line bg-transparent text-ink"
+      >
+        <ProfileIcon />
+      </Link>
+      {allowed && (
+        <IconButton label={`Edit ${user.name}`} onClick={() => onEdit(user)}>
+          <PencilIcon />
+        </IconButton>
+      )}
+      {allowed && (
+        <IconButton
+          label={pending ? `Activate ${user.name}` : `Deactivate ${user.name}`}
+          active={!pending}
+          onClick={() => dispatch(saveUser({ id: user._id, body: { isActive: pending } }))}
+        >
+          <CheckIcon off={pending} />
+        </IconButton>
+      )}
+      {allowed && canDelete && (
+        <IconButton label={`Delete ${user.name}`} danger onClick={() => dispatch(removeUser(user._id))}>
+          <TrashIcon />
+        </IconButton>
+      )}
+    </div>
+  )
+}
+
+const emptyForm = { name: '', email: '', password: '', phone: '', role: 'waiter' as StaffRole }
 
 export function TeamPage() {
   const dispatch = useAppDispatch()
   const staff = useAppSelector((state) => state.auth.staff)
-  const { users, error } = useAppSelector((state) => state.people)
-  const [form, setForm] = useState({ name: '', email: '', password: '', phone: '', role: 'waiter' as StaffRole })
+  const { users, saving, error } = useAppSelector((state) => state.people)
+  const [open, setOpen] = useState(false)
+  const [editing, setEditing] = useState<StaffUser | null>(null)
+  const [view, setView] = useState<ViewMode>(readViewMode)
+  const [form, setForm] = useState(emptyForm)
+  const [image, setImage] = useState<File | null>(null)
   const allowed = staff?.role === 'admin' || staff?.role === 'manager'
   const assignable = staff?.role === 'admin' ? roles : roles.filter((role) => role !== 'admin')
 
@@ -20,88 +184,254 @@ export function TeamPage() {
     void dispatch(loadUsers())
   }, [dispatch])
 
+  function changeView(next: ViewMode) {
+    setView(next)
+    localStorage.setItem(VIEW_KEY, next)
+  }
+
+  function closeModal() {
+    setOpen(false)
+    setEditing(null)
+    setForm(emptyForm)
+    setImage(null)
+  }
+
+  function openAdd() {
+    setEditing(null)
+    setForm(emptyForm)
+    setImage(null)
+    setOpen(true)
+  }
+
+  function openEdit(user: StaffUser) {
+    setEditing(user)
+    setForm({
+      name: user.name,
+      email: user.email,
+      password: '',
+      phone: user.phone ?? '',
+      role: user.role,
+    })
+    setImage(null)
+    setOpen(true)
+  }
+
   async function onSubmit(event: FormEvent) {
     event.preventDefault()
-    const result = await dispatch(createUser(form))
-    if (createUser.fulfilled.match(result)) {
-      setForm({ name: '', email: '', password: '', phone: '', role: 'waiter' })
+    if (editing) {
+      const result = await dispatch(
+        saveUser({
+          id: editing._id,
+          body: { name: form.name, phone: form.phone, role: form.role },
+          image,
+        }),
+      )
+      if (saveUser.fulfilled.match(result)) closeModal()
+      return
     }
+    if (!image) return
+    const result = await dispatch(createUser({ ...form, image }))
+    if (createUser.fulfilled.match(result)) closeModal()
+  }
+
+  function roleOptions(user: StaffUser) {
+    return assignable
+      .concat(user.role === 'customer' || user.role === 'admin' ? [user.role] : [])
+      .filter((role, index, list) => list.indexOf(role) === index)
   }
 
   return (
     <div className={stack}>
-      <div>
-        <p className={kicker}>House</p>
-        <h2 className={title}>Team</h2>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className={kicker}>House</p>
+          <h2 className={title}>Team</h2>
+        </div>
+        <div className="flex items-center gap-2">
+          <IconButton label="List view" active={view === 'list'} onClick={() => changeView('list')}>
+            <ListIcon />
+          </IconButton>
+          <IconButton label="Card view" active={view === 'cards'} onClick={() => changeView('cards')}>
+            <CardsIcon />
+          </IconButton>
+          {allowed && (
+            <button className={btn} onClick={openAdd}>
+              Add Team
+            </button>
+          )}
+        </div>
       </div>
       {!allowed && <p className={alert}>Listing the team needs a staff token. Creating accounts is limited to admin and manager.</p>}
       {error && (
         <p className={alert}>
-          {error} <button className={`${btnGhost} ${btnSmall}`} onClick={() => dispatch(clearPeopleError())}>Dismiss</button>
+          {error}{' '}
+          <button className={`${btnGhost} ${btnSmall}`} onClick={() => dispatch(clearPeopleError())}>
+            Dismiss
+          </button>
         </p>
       )}
-      {allowed && (
-        <form className={`${panel} ${stack}`} onSubmit={onSubmit}>
-          <div className={splitEven}>
-            <Field label="Name"><input value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} required /></Field>
-            <Field label="Phone"><input value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} /></Field>
-          </div>
-          <div className={splitEven}>
-            <Field label="Email"><input type="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} required /></Field>
-            <Field label="Password"><input type="password" value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} required /></Field>
-          </div>
-          <Field label="Role">
-            <select value={form.role} onChange={(event) => setForm({ ...form, role: event.target.value as StaffRole })}>
-              {assignable.map((role) => <option key={role} value={role}>{role}</option>)}
-            </select>
-          </Field>
-          <button className={`${btn} w-fit`}>Add teammate</button>
-        </form>
-      )}
-      <div className={panel}>
-        <table className={sheet}>
-          <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Active</th><th></th></tr></thead>
-          <tbody>
-            {users.map((user) => (
-              <tr key={user._id}>
-                <td>{user.name}</td>
-                <td>{user.email}</td>
-                <td>
-                  <select
-                    className="rounded-xl border border-line bg-white px-3 py-2"
-                    value={user.role}
-                    disabled={!allowed || (staff?.role === 'manager' && user.role === 'admin')}
-                    onChange={(event) =>
-                      dispatch(saveUser({ id: user._id, body: { role: event.target.value as StaffRole } }))
-                    }
-                  >
-                    {assignable.concat(user.role === 'customer' || user.role === 'admin' ? [user.role] : []).filter((role, index, list) => list.indexOf(role) === index).map((role) => (
-                      <option key={role} value={role}>{role}</option>
-                    ))}
-                  </select>
-                </td>
-                <td>
-                  {allowed ? (
-                    <button
-                      className={`${btnGhost} ${btnSmall}`}
-                      onClick={() =>
-                        dispatch(saveUser({ id: user._id, body: { isActive: user.isActive === false } }))
+      {users.length === 0 ? (
+        <p className={empty}>No teammates yet. Add the first team member.</p>
+      ) : view === 'list' ? (
+        <div className={`${panel} overflow-x-auto`}>
+          <table className={sheet}>
+            <thead>
+              <tr>
+                <th>Photo</th>
+                <th>Name</th>
+                <th>Role</th>
+                <th>Status</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {users.map((user) => (
+                <tr key={user._id}>
+                  <td>
+                    <TeamPhoto user={user} className="size-14 rounded-xl" />
+                  </td>
+                  <td>
+                    <strong>{user.name}</strong>
+                    <div className={muted}>{user.email}</div>
+                  </td>
+                  <td>
+                    <select
+                      className="rounded-xl border border-line bg-white px-3 py-2"
+                      value={user.role}
+                      disabled={!allowed || (staff?.role === 'manager' && user.role === 'admin')}
+                      onChange={(event) =>
+                        dispatch(saveUser({ id: user._id, body: { role: event.target.value as StaffRole } }))
                       }
                     >
-                      {user.isActive === false ? 'Activate' : 'Active'}
-                    </button>
-                  ) : user.isActive === false ? 'Pending' : 'Active'}
-                </td>
-                <td>
-                  {allowed && user._id !== staff?._id && (
-                    <button className={btnDanger} onClick={() => dispatch(removeUser(user._id))}>Delete</button>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+                      {roleOptions(user).map((role) => (
+                        <option key={role} value={role}>
+                          {role}
+                        </option>
+                      ))}
+                    </select>
+                  </td>
+                  <td>
+                    <span className={pill(user.isActive === false ? 'pending' : 'available')}>
+                      {user.isActive === false ? 'Pending' : 'Active'}
+                    </span>
+                  </td>
+                  <td>
+                    <TeamActions
+                      user={user}
+                      allowed={allowed}
+                      canDelete={user._id !== staff?._id}
+                      onEdit={openEdit}
+                    />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <div className={grid}>
+          {users.map((user) => (
+            <article key={user._id} className="overflow-hidden rounded-2xl border border-line bg-paper shadow-[0_18px_50px_rgba(28,20,16,0.08)]">
+              <div className="flex justify-center bg-linear-to-br from-[#efe2d0] to-[#d7c3a6] px-4 pt-5 pb-4">
+                <TeamPhoto user={user} className="size-32 rounded-full border border-line bg-paper" />
+              </div>
+              <div className="grid gap-3 p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <strong>{user.name}</strong>
+                    <p className={`${muted} mt-1 text-sm`}>{user.email}</p>
+                    {user.phone && <p className={`${muted} text-sm`}>{user.phone}</p>}
+                  </div>
+                  <span className={pill(user.isActive === false ? 'pending' : 'available')}>
+                    {user.isActive === false ? 'Pending' : 'Active'}
+                  </span>
+                </div>
+                <select
+                  className="rounded-xl border border-line bg-white px-3 py-2"
+                  value={user.role}
+                  disabled={!allowed || (staff?.role === 'manager' && user.role === 'admin')}
+                  onChange={(event) =>
+                    dispatch(saveUser({ id: user._id, body: { role: event.target.value as StaffRole } }))
+                  }
+                >
+                  {roleOptions(user).map((role) => (
+                    <option key={role} value={role}>
+                      {role}
+                    </option>
+                  ))}
+                </select>
+                <TeamActions
+                  user={user}
+                  allowed={allowed}
+                  canDelete={user._id !== staff?._id}
+                  onEdit={openEdit}
+                />
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+      <Dialog title={editing ? 'Edit teammate' : 'Add Team'} open={open} onClose={closeModal}>
+        <form className={stack} onSubmit={onSubmit}>
+          <div className="grid gap-3 md:grid-cols-2">
+            <Field label="Name">
+              <input value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} required />
+            </Field>
+            <Field label="Phone">
+              <input value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} />
+            </Field>
+          </div>
+          <Field label="Email">
+            <input
+              type="email"
+              value={form.email}
+              onChange={(event) => setForm({ ...form, email: event.target.value })}
+              required
+              readOnly={Boolean(editing)}
+            />
+          </Field>
+          {!editing && (
+            <Field label="Password">
+              <input
+                type="password"
+                value={form.password}
+                onChange={(event) => setForm({ ...form, password: event.target.value })}
+                required
+              />
+            </Field>
+          )}
+          <Field label="Role">
+            <select value={form.role} onChange={(event) => setForm({ ...form, role: event.target.value as StaffRole })}>
+              {assignable
+                .concat(form.role === 'customer' || form.role === 'admin' ? [form.role] : [])
+                .filter((role, index, list) => list.indexOf(role) === index)
+                .map((role) => (
+                  <option key={role} value={role}>
+                    {role}
+                  </option>
+                ))}
+            </select>
+          </Field>
+          {editing && (
+            <div className="flex items-center gap-3">
+              <TeamPhoto user={editing} className="size-16 rounded-xl" />
+              <p className={muted}>Current photo. Choose a new file only if you want to replace it.</p>
+            </div>
+          )}
+          <Field label={editing ? 'Replace photo' : 'Photo'}>
+            <input
+              key={editing?._id ?? 'new'}
+              type="file"
+              accept="image/*"
+              onChange={(event) => setImage(event.target.files?.[0] ?? null)}
+              required={!editing}
+            />
+          </Field>
+          <button className={`${btn} w-fit`} disabled={saving}>
+            {saving ? 'Saving…' : editing ? 'Save changes' : 'Add Team'}
+          </button>
+        </form>
+      </Dialog>
     </div>
   )
 }

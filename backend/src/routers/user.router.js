@@ -1,13 +1,33 @@
 const express = require('express');
 const { register, getUsers, getUser, updateUser, deleteUser, login } = require('../controllers/user.controller');
 const { authMiddleware } = require('../middlewares/auth.middleware');
+const multer = require('multer');
+const fs = require('fs');
+const path = require('path');
+
+const uploadDir = path.join(__dirname, '../uploads');
+if (!fs.existsSync(uploadDir)) {
+    fs.mkdirSync(uploadDir, { recursive: true });
+}
+const storage = multer.diskStorage({
+    destination: function (req, file, cb) {
+        cb(null, uploadDir);
+    },
+    filename: function (req, file, cb) {
+        cb(null, file.filename + '-' + Date.now() + '-' + file.originalname);
+    }
+});
+const upload = multer({
+    storage: storage,
+    limits: { fileSize: 5 * 1024 * 1024 * 1024 }
+});
 
 userRouter = express.Router();
 
-userRouter.post('/register', register);
-userRouter.post('/user-login',login);
+userRouter.post('/register', upload.single('image'), register);
+userRouter.post('/user-login', login);
 userRouter.get('/get-users', authMiddleware, getUsers);
 userRouter.get('/get-user/:id', authMiddleware, getUser);
-userRouter.patch('/update-user/:id', authMiddleware, updateUser);
+userRouter.patch('/update-user/:id', authMiddleware, upload.single('image'), updateUser);
 userRouter.delete('/delete-user/:id', authMiddleware, deleteUser);
 module.exports = userRouter;

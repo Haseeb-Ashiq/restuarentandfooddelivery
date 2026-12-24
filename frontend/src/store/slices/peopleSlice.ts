@@ -7,6 +7,7 @@ interface PeopleState {
   customers: Customer[]
   users: StaffUser[]
   status: 'idle' | 'loading'
+  saving: boolean
   error: string | null
 }
 
@@ -14,6 +15,7 @@ const initialState: PeopleState = {
   customers: [],
   users: [],
   status: 'idle',
+  saving: false,
   error: null,
 }
 
@@ -48,7 +50,7 @@ export const loadUsers = createAsyncThunk('people/users', async (_, { rejectWith
 export const createUser = createAsyncThunk(
   'people/users/create',
   async (
-    input: { name: string; email: string; password: string; role: StaffRole; phone?: string },
+    input: { name: string; email: string; password: string; role: StaffRole; phone?: string; image?: File | null },
     { rejectWithValue },
   ) => {
     try {
@@ -61,9 +63,9 @@ export const createUser = createAsyncThunk(
 
 export const saveUser = createAsyncThunk(
   'people/users/save',
-  async (input: { id: string; body: Partial<StaffUser> }, { rejectWithValue }) => {
+  async (input: { id: string; body: Partial<StaffUser>; image?: File | null }, { rejectWithValue }) => {
     try {
-      return await updateUser(input.id, input.body)
+      return await updateUser(input.id, input.body, input.image)
     } catch (error) {
       return rejectWithValue(errorMessage(error))
     }
@@ -122,16 +124,28 @@ const peopleSlice = createSlice({
         state.status = 'idle'
         state.error = String(action.payload)
       })
+      .addCase(createUser.pending, (state) => {
+        state.saving = true
+        state.error = null
+      })
       .addCase(createUser.fulfilled, (state, action) => {
+        state.saving = false
         state.users.unshift(action.payload)
       })
       .addCase(createUser.rejected, (state, action) => {
+        state.saving = false
         state.error = String(action.payload)
       })
+      .addCase(saveUser.pending, (state) => {
+        state.saving = true
+        state.error = null
+      })
       .addCase(saveUser.fulfilled, (state, action) => {
+        state.saving = false
         state.users = state.users.map((item) => (item._id === action.payload._id ? { ...item, ...action.payload } : item))
       })
       .addCase(saveUser.rejected, (state, action) => {
+        state.saving = false
         state.error = String(action.payload)
       })
       .addCase(removeUser.fulfilled, (state, action) => {
