@@ -101,7 +101,10 @@ export function StaffTicketPage() {
         items: lines,
       }),
     )
-    if (submitOrder.fulfilled.match(result)) navigate('/staff/orders')
+    if (submitOrder.fulfilled.match(result)) {
+      void dispatch(loadCatalog())
+      navigate('/staff/orders')
+    }
   }
 
   return (
@@ -220,12 +223,17 @@ export function StaffTicketPage() {
               <span className={muted}>Table</span>
               <select className={control} value={table} onChange={(event) => setTable(event.target.value)}>
                 <option value="">No table</option>
-                {tables.map((item) => (
-                  <option key={item._id} value={item._id}>
-                    {item.tableNumber} · {item.status}
-                  </option>
-                ))}
+                {tables
+                  .filter((item) => item.status === 'available')
+                  .map((item) => (
+                    <option key={item._id} value={item._id}>
+                      {item.tableNumber} · seats {item.capacity}
+                    </option>
+                  ))}
               </select>
+              {tables.length > 0 && tables.every((item) => item.status !== 'available') && (
+                <p className={muted}>Every table is booked right now.</p>
+              )}
             </label>
           )}
           <label className="grid gap-1 text-sm">

@@ -42,4 +42,10 @@ function emitOrderEvent(event, order) {
   io.to('staff').emit(event, payload);
 }
 
-module.exports = { initSocket, emitOrderEvent };
+function emitTableEvent(table) {
+  if (!io || !table) return;
+  const payload = typeof table.toObject === 'function' ? table.toObject() : table;
+  io.emit('table:updated', payload);
+}
+
+module.exports = { initSocket, emitOrderEvent, emitTableEvent };

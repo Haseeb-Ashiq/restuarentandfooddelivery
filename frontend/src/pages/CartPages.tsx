@@ -87,8 +87,8 @@ export function CheckoutPage() {
   const [notes, setNotes] = useState('')
 
   useEffect(() => {
-    if (tables.length === 0) void dispatch(loadCatalog())
-  }, [dispatch, tables.length])
+    void dispatch(loadCatalog())
+  }, [dispatch])
   const total = items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0)
 
   async function onSubmit(event: FormEvent) {
@@ -117,6 +117,7 @@ export function CheckoutPage() {
     )
     if (submitOrder.fulfilled.match(result)) {
       dispatch(clearCart())
+      void dispatch(loadCatalog())
       navigate('/orders')
     }
   }
@@ -160,16 +161,24 @@ export function CheckoutPage() {
           {orderType === 'dine-in' && (
             <label className="grid gap-1 text-sm">
               <span className={muted}>Table</span>
-              <select className={control} value={table} onChange={(event) => setTable(event.target.value)} required={tables.length > 0}>
+              <select
+                className={control}
+                value={table}
+                onChange={(event) => setTable(event.target.value)}
+                required={tables.some((item) => item.status === 'available')}
+              >
                 <option value="">Choose a table</option>
                 {tables
-                  .filter((item) => item.status !== 'out_of_service')
+                  .filter((item) => item.status === 'available')
                   .map((item) => (
                     <option key={item._id} value={item._id}>
-                      {item.tableNumber} · seats {item.capacity} · {item.status}
+                      {item.tableNumber} · seats {item.capacity}
                     </option>
                   ))}
               </select>
+              {tables.length > 0 && tables.every((item) => item.status !== 'available') && (
+                <p className={muted}>Every table is booked right now. Choose takeaway or delivery.</p>
+              )}
             </label>
           )}
           <Field label="Name">

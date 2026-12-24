@@ -1,8 +1,9 @@
 import { useEffect } from 'react'
 import { socket } from '../lib/socket'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
+import { applyLiveTable, loadCatalog } from '../store/slices/catalogSlice'
 import { applyLiveOrder } from '../store/slices/ordersSlice'
-import type { Order } from '../types'
+import type { DiningTable, Order } from '../types'
 
 export function OrderLive() {
   const dispatch = useAppDispatch()
@@ -13,10 +14,16 @@ export function OrderLive() {
   useEffect(() => {
     const onOrder = (order: Order) => {
       if (order?._id) dispatch(applyLiveOrder(order))
+      void dispatch(loadCatalog())
+    }
+
+    const onTable = (table: DiningTable) => {
+      if (table?._id) dispatch(applyLiveTable(table))
     }
 
     socket.on('order:created', onOrder)
     socket.on('order:status', onOrder)
+    socket.on('table:updated', onTable)
 
     const join = () => {
       if (staff?.token) socket.emit('join:staff')
@@ -30,6 +37,7 @@ export function OrderLive() {
     return () => {
       socket.off('order:created', onOrder)
       socket.off('order:status', onOrder)
+      socket.off('table:updated', onTable)
       socket.off('connect', join)
     }
   }, [dispatch, staff?.token, customer?._id, lastPlaced?._id])

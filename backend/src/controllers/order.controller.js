@@ -2,18 +2,58 @@ const mongoose = require("mongoose");
 const orderModels = require("../models/order.models");
 const customerModels = require("../models/customer.models");
 const userModels = require("../models/user.models");
+const tableModels = require("../models/table.models");
 const { v4 } = require('uuid');
 const redisClient = require("../utils/redis");
-const { emitOrderEvent } = require("../utils/socket");
+const { emitOrderEvent, emitTableEvent } = require("../utils/socket");
 
 const ORDER_STATUSES = ['pending', 'preparing', 'ready', 'served', 'completed', 'cancelled'];
 const ORDER_TYPES = ['dine-in', 'takeaway', 'delivery'];
+const OPEN_ORDER_STATUSES = ['pending', 'preparing', 'ready', 'served'];
 
 async function clearOrderCache() {
     const keys = await redisClient.keys('orders:*');
     if (keys.length > 0) {
         await redisClient.del(...keys);
     }
+}
+
+async function occupyTable(tableId) {
+    if (!tableId || !mongoose.Types.ObjectId.isValid(tableId)) {
+        const error = new Error('Choose a valid table for this dine-in order.');
+        error.status = 400;
+        throw error;
+    }
+    const table = await tableModels.findOneAndUpdate(
+        { _id: tableId, status: 'available' },
+        { status: 'occupied' },
+        { new: true }
+    ).exec();
+    if (!table) {
+        const existing = await tableModels.findById(tableId).exec();
+        const error = new Error(existing ? 'That table is already booked.' : 'Table not found.');
+        error.status = existing ? 409 : 404;
+        throw error;
+    }
+    emitTableEvent(table);
+    return table;
+}
+
+async function releaseTableIfIdle(tableId, exceptOrderId) {
+    if (!tableId) return null;
+    const openOrder = await orderModels.exists({
+        table: tableId,
+        status: { $in: OPEN_ORDER_STATUSES },
+        ...(exceptOrderId ? { _id: { $ne: exceptOrderId } } : {}),
+    });
+    if (openOrder) return null;
+    const table = await tableModels.findOneAndUpdate(
+        { _id: tableId, status: 'occupied' },
+        { status: 'available' },
+        { new: true }
+    ).exec();
+    if (table) emitTableEvent(table);
+    return table;
 }
 const addOrder = async (req, res) => {
     try {
@@ -36,34 +76,43 @@ const addOrder = async (req, res) => {
             }
         }
 
-        let order = await orderModels.create({
-            orderNumber: v4(),
-            customer,
-            table: orderType === 'dine-in' ? table : undefined,
-            orderType,
-            guestName: guestName?.trim(),
-            guestPhone: guestPhone?.trim(),
-            deliveryAddress: orderType === 'delivery' ? {
-                line1: deliveryAddress.line1.trim(),
-                area: deliveryAddress.area?.trim(),
-                city: deliveryAddress.city.trim(),
-                notes: deliveryAddress.notes?.trim(),
-            } : undefined,
-            items: items.map(item => ({ ...item, subtotal: item.unitPrice * item.quantity })),
-            subtotal: items.reduce((sum, item) => sum + (item?.unitPrice * item?.quantity), 0)
-        })
-            .then(doc =>
-                doc
-                    .populate([
-                        { path: 'customer', select: 'name email' },
-                        { path: 'table', select: 'tableNumber capacity' }
-                    ]))
+        const bookedTableId = orderType === 'dine-in' ? table : undefined;
+        if (bookedTableId) await occupyTable(bookedTableId);
+
+        let order;
+        try {
+            order = await orderModels.create({
+                orderNumber: v4(),
+                customer,
+                table: bookedTableId,
+                orderType,
+                guestName: guestName?.trim(),
+                guestPhone: guestPhone?.trim(),
+                deliveryAddress: orderType === 'delivery' ? {
+                    line1: deliveryAddress.line1.trim(),
+                    area: deliveryAddress.area?.trim(),
+                    city: deliveryAddress.city.trim(),
+                    notes: deliveryAddress.notes?.trim(),
+                } : undefined,
+                items: items.map(item => ({ ...item, subtotal: item.unitPrice * item.quantity })),
+                subtotal: items.reduce((sum, item) => sum + (item?.unitPrice * item?.quantity), 0)
+            })
+                .then(doc =>
+                    doc
+                        .populate([
+                            { path: 'customer', select: 'name email' },
+                            { path: 'table', select: 'tableNumber capacity status' }
+                        ]))
+        } catch (error) {
+            if (bookedTableId) await releaseTableIfIdle(bookedTableId);
+            throw error;
+        }
 
         await clearOrderCache();
         emitOrderEvent('order:created', order);
         return res.status(201).json({ data: { order } })
     } catch (error) {
-        return res.status(500).json(error.message);
+        return res.status(error.status || 500).json({ message: error.message });
     }
 }
 
@@ -161,10 +210,14 @@ const updateOrderStatus = async (req, res) => {
         )
             .populate([
                 { path: 'customer', select: 'name email' },
-                { path: 'table', select: 'tableNumber capacity' }
+                { path: 'table', select: 'tableNumber capacity status' }
             ]);
 
         if (!order) return res.status(404).json({ message: 'Order not found.' });
+
+        if (status === 'completed' || status === 'cancelled') {
+            await releaseTableIfIdle(order.table?._id || order.table, order._id);
+        }
 
         await clearOrderCache();
         emitOrderEvent('order:status', order);
@@ -185,7 +238,8 @@ const getOrder = async (req, res) => {
 
 const deleteOrder = async (req, res) => {
     try {
-        await orderModels.findByIdAndDelete(req.params.id).exec();
+        const order = await orderModels.findByIdAndDelete(req.params.id).exec();
+        if (order?.table) await releaseTableIfIdle(order.table, order._id);
         return res.status(201).json({ msg: 'order deleted.' })
     } catch (error) {
         return res.status(500).json(error.message)

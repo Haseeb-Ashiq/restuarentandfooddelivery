@@ -1,4 +1,5 @@
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit'
+import type { PayloadAction } from '@reduxjs/toolkit'
 import {
   addCategory,
   addMenu,
@@ -159,6 +160,12 @@ const catalogSlice = createSlice({
     clearCatalogError(state) {
       state.error = null
     },
+    applyLiveTable(state, action: PayloadAction<DiningTable>) {
+      const incoming = action.payload
+      const index = state.tables.findIndex((table) => table._id === incoming._id)
+      if (index >= 0) state.tables[index] = { ...state.tables[index], ...incoming }
+      else state.tables = [incoming, ...state.tables]
+    },
   },
   extraReducers: (builder) => {
     builder
@@ -265,5 +272,5 @@ const catalogSlice = createSlice({
   },
 })
 
-export const { clearCatalogError } = catalogSlice.actions
+export const { clearCatalogError, applyLiveTable } = catalogSlice.actions
 export default catalogSlice.reducer
