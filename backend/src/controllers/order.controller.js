@@ -7,9 +7,15 @@ const { v4 } = require('uuid');
 const redisClient = require("../utils/redis");
 const { emitOrderEvent, emitTableEvent } = require("../utils/socket");
 
-const ORDER_STATUSES = ['pending', 'preparing', 'ready', 'served', 'completed', 'cancelled'];
+const DELIVERY_STATUSES = ['pending', 'preparing', 'dispatch', 'delivered', 'completed', 'cancelled'];
+const SERVICE_STATUSES = ['pending', 'preparing', 'ready', 'served', 'completed', 'cancelled'];
+const ORDER_STATUSES = ['pending', 'preparing', 'ready', 'served', 'dispatch', 'delivered', 'completed', 'cancelled'];
 const ORDER_TYPES = ['dine-in', 'takeaway', 'delivery'];
-const OPEN_ORDER_STATUSES = ['pending', 'preparing', 'ready', 'served'];
+const OPEN_ORDER_STATUSES = ['pending', 'preparing', 'ready', 'served', 'dispatch', 'delivered'];
+
+function statusesFor(orderType) {
+    return orderType === 'delivery' ? DELIVERY_STATUSES : SERVICE_STATUSES;
+}
 
 async function clearOrderCache() {
     const keys = await redisClient.keys('orders:*');
@@ -95,7 +101,8 @@ const addOrder = async (req, res) => {
                     notes: deliveryAddress.notes?.trim(),
                 } : undefined,
                 items: items.map(item => ({ ...item, subtotal: item.unitPrice * item.quantity })),
-                subtotal: items.reduce((sum, item) => sum + (item?.unitPrice * item?.quantity), 0)
+                subtotal: items.reduce((sum, item) => sum + (item?.unitPrice * item?.quantity), 0),
+                statusHistory: [{ status: 'pending', at: new Date() }],
             })
                 .then(doc =>
                     doc
@@ -200,11 +207,22 @@ const updateOrderStatus = async (req, res) => {
             return res.status(400).json({ message: 'Invalid order status.' });
         }
 
+        const current = await orderModels.findById(req.params.id).exec();
+        if (!current) return res.status(404).json({ message: 'Order not found.' });
+        if (!statusesFor(current.orderType).includes(status)) {
+            return res.status(400).json({
+                message: current.orderType === 'delivery'
+                    ? 'Delivery orders use pending, preparing, dispatch, delivered, completed, or cancelled.'
+                    : 'This order uses pending, preparing, ready, served, completed, or cancelled.',
+            });
+        }
+
         const order = await orderModels.findByIdAndUpdate(
             req.params.id,
             {
                 status,
                 ...(status === 'cancelled' ? { cancelReason: cancelReason || 'Cancelled by staff' } : {}),
+                $push: { statusHistory: { status, at: new Date() } },
             },
             { new: true }
         )
@@ -229,7 +247,13 @@ const updateOrderStatus = async (req, res) => {
 
 const getOrder = async (req, res) => {
     try {
-        const order = await orderModels.findById(req.params.id).exec()
+        const order = await orderModels.findById(req.params.id)
+            .populate([
+                { path: 'customer', select: 'name email phone' },
+                { path: 'table', select: 'tableNumber capacity status' },
+            ])
+            .exec()
+        if (!order) return res.status(404).json({ message: 'Order not found.' })
         return res.status(200).json({ data: { order } })
     } catch (error) {
         return res.status(500).json(error.message)

@@ -124,6 +124,11 @@ export async function fetchSalesReport(from: string, to: string) {
   return data.data as SalesReport
 }
 
+export async function fetchOrder(id: string) {
+  const { data } = await api.get(`/api/v1/order/get-order/${id}`)
+  return data.data.order as Order
+}
+
 export async function updateOrderStatus(id: string, status: Order['status'], cancelReason?: string) {
   const { data } = await api.patch(`/api/v1/order/update-status/${id}`, { status, cancelReason })
   return data.data.order as Order

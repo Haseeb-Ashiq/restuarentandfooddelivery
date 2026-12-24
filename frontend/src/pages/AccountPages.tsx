@@ -165,7 +165,12 @@ export function OrdersPage() {
             {order.deliveryAddress?.line1 && <p>{formatAddress(order.deliveryAddress)}</p>}
             {order.guestPhone && <p className={muted}>{order.guestName} · {order.guestPhone}</p>}
             <p>{order.items.map((item) => `${item.quantity} ${item.name}`).join(', ')}</p>
-            <strong>{money(order.subtotal)}</strong>
+            <div className="flex items-center justify-between gap-3">
+              <strong>{money(order.subtotal)}</strong>
+              <Link className="text-sm" to={`/orders/${order._id}`}>
+                View details
+              </Link>
+            </div>
           </article>
         ))}
       </div>

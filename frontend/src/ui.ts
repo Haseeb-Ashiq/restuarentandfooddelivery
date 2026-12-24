@@ -27,13 +27,13 @@ export const control =
 
 export function pill(status?: string) {
   const tone =
-    status === 'available' || status === 'completed' || status === 'served'
+    status === 'available' || status === 'completed' || status === 'served' || status === 'delivered'
       ? 'bg-moss text-olive'
       : status === 'occupied' || status === 'preparing' || status === 'pending'
         ? 'bg-[#f8e7cf] text-[#8a4b12]'
         : status === 'out_of_service' || status === 'cancelled'
           ? 'bg-[#f8e4e4] text-danger'
-          : status === 'ready' || status === 'reserved'
+          : status === 'ready' || status === 'reserved' || status === 'dispatch'
             ? 'bg-[#e7eef8] text-[#24456d]'
             : 'bg-[#efe6da] text-ink'
   return `inline-flex items-center rounded-full px-2 py-0.5 text-xs capitalize ${tone}`

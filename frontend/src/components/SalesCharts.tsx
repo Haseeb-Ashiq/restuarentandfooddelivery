@@ -46,6 +46,8 @@ export const STATUS_COLORS: Record<OrderStatus, string> = {
   preparing: '#c4512c',
   ready: '#24456d',
   served: '#3e5344',
+  dispatch: '#24456d',
+  delivered: '#3e5344',
   completed: '#2f6b45',
   cancelled: '#9d2c2c',
 }

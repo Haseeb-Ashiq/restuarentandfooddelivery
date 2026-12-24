@@ -118,7 +118,7 @@ export function CheckoutPage() {
     if (submitOrder.fulfilled.match(result)) {
       dispatch(clearCart())
       void dispatch(loadCatalog())
-      navigate('/orders')
+      navigate(`/orders/${result.payload._id}`)
     }
   }
 

@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import { RequireArea, RequireStaff, SiteLayout, StaffLayout } from './components/Layout'
 import { OrderLive } from './components/OrderLive'
 import { AccountPage, CustomerLoginPage, OrdersPage, RegisterPage } from './pages/AccountPages'
+import { OrderDetailsPage } from './pages/OrderDetailsPage'
 import { CartPage, CheckoutPage } from './pages/CartPages'
 import { HomePage, MenuPage } from './pages/MenuPages'
 import { CategoriesPage } from './pages/CategoriesPage'
@@ -29,6 +30,7 @@ export default function App() {
         <Route path="cart" element={<CartPage />} />
         <Route path="checkout" element={<CheckoutPage />} />
         <Route path="orders" element={<OrdersPage />} />
+        <Route path="orders/:id" element={<OrderDetailsPage />} />
         <Route path="account" element={<AccountPage />} />
         <Route path="login" element={<CustomerLoginPage />} />
         <Route path="register" element={<RegisterPage />} />

@@ -15,6 +15,7 @@ import {
 import { confirmOrderStatus, loadOrders } from '../store/slices/ordersSlice'
 import { clearPeopleError, loadCustomers, removeCustomer } from '../store/slices/peopleSlice'
 import { canAccess, isStaffRole, roleHomeCopy, roleLabel } from '../lib/roles'
+import { normalizeStatus, statusesFor } from '../lib/orderFlow'
 import type { DiningTable, OrderStatus, TableStatus } from '../types'
 import {
   alert,
@@ -204,7 +205,7 @@ function TableCard({ table }: { table: DiningTable }) {
   )
 }
 
-const ORDER_STATUSES: OrderStatus[] = ['pending', 'preparing', 'ready', 'served', 'completed', 'cancelled']
+const ORDER_STATUSES: OrderStatus[] = ['pending', 'preparing', 'ready', 'served', 'dispatch', 'delivered', 'completed', 'cancelled']
 
 function localDateKey(value?: string) {
   if (!value) return ''
@@ -347,20 +348,19 @@ export function StaffOrdersPage() {
                 <td>{money(order.subtotal)}</td>
                 <td>
                   <div className="flex items-center gap-2">
-                    <span className={pill(order.status)}>{order.status}</span>
+                    <span className={pill(normalizeStatus(order))}>{normalizeStatus(order)}</span>
                     <select
                       className="rounded-xl border border-line bg-white px-2 py-1.5 text-sm"
-                      value={order.status}
+                      value={normalizeStatus(order)}
                       onChange={(event) =>
                         dispatch(confirmOrderStatus({ id: order._id, status: event.target.value as OrderStatus }))
                       }
                     >
-                      <option value="pending">pending</option>
-                      <option value="preparing">preparing</option>
-                      <option value="ready">ready</option>
-                      <option value="served">served</option>
-                      <option value="completed">completed</option>
-                      <option value="cancelled">cancelled</option>
+                      {statusesFor(order.orderType).map((item) => (
+                        <option key={item} value={item}>
+                          {item}
+                        </option>
+                      ))}
                     </select>
                   </div>
                 </td>

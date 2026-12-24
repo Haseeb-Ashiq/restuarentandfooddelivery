@@ -7,6 +7,8 @@ export type OrderStatus =
   | 'preparing'
   | 'ready'
   | 'served'
+  | 'dispatch'
+  | 'delivered'
   | 'completed'
   | 'cancelled'
 
@@ -93,8 +95,10 @@ export interface Order {
   items: OrderLine[]
   subtotal: number
   status: OrderStatus
+  statusHistory?: { status: OrderStatus; at?: string }[]
   cancelReason?: string
   createdAt?: string
+  updatedAt?: string
 }
 
 export interface Pagination {

@@ -26,9 +26,13 @@ const orderSchema = new mongoose.Schema({
   subtotal: { type: Number, required: true, default: 0 },
   status: { 
     type: String, 
-    enum: ['pending', 'preparing', 'ready', 'served', 'completed', 'cancelled'], 
+    enum: ['pending', 'preparing', 'ready', 'served', 'dispatch', 'delivered', 'completed', 'cancelled'], 
     default: 'pending' 
   },
+  statusHistory: [{
+    status: { type: String },
+    at: { type: Date, default: Date.now },
+  }],
   cancelReason: { type: String },
   // createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' } // Staff who took the order
 }, { timestamps: true });
