@@ -29,6 +29,6 @@ menuRouter = express.Router();
 menuRouter.post('/add-menu', upload.array('image'), addMenu);
 menuRouter.get('/get-menues', getMenues);
 menuRouter.get('/get-menu/:id', authMiddleware, getMenu);
-menuRouter.patch('/update-menu/:id', authMiddleware, updateMenu);
+menuRouter.patch('/update-menu/:id', authMiddleware, upload.array('image'), updateMenu);
 menuRouter.delete('/delete-menu/:id', authMiddleware, deleteMenu);
 module.exports = menuRouter;

@@ -54,7 +54,18 @@ export async function addMenu(input: {
   return data.data.menu as MenuItem
 }
 
-export async function updateMenu(id: string, body: Partial<MenuItem>) {
+export async function updateMenu(id: string, body: Partial<MenuItem>, images?: File[]) {
+  if (images && images.length > 0) {
+    const form = new FormData()
+    if (body.name !== undefined) form.append('name', body.name)
+    if (body.description !== undefined) form.append('description', body.description ?? '')
+    if (body.price !== undefined) form.append('price', String(body.price))
+    const category = typeof body.category === 'string' ? body.category : body.category?._id
+    if (category) form.append('category', category)
+    images.forEach((file) => form.append('image', file))
+    const { data } = await api.patch(`/api/v1/menu/update-menu/${id}`, form)
+    return data.data.updatedMenu as MenuItem
+  }
   const { data } = await api.patch(`/api/v1/menu/update-menu/${id}`, body)
   return data.data.updatedMenu as MenuItem
 }

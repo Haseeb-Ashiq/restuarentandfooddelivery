@@ -86,6 +86,15 @@ function StarIcon({ filled }: { filled?: boolean }) {
   )
 }
 
+function PencilIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+      <path d="M4 20h4l11-11-4-4L4 16v4Z" />
+      <path d="m13.5 6.5 4 4" />
+    </svg>
+  )
+}
+
 function TrashIcon() {
   return (
     <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
@@ -109,12 +118,15 @@ function MenuPhoto({ item, className }: { item: MenuItem; className: string }) {
   return <img className={`object-cover ${className}`} src={photo} alt={item.name} onError={() => setFailed(true)} />
 }
 
-function MenuActions({ item }: { item: MenuItem }) {
+function MenuActions({ item, onEdit }: { item: MenuItem; onEdit: (item: MenuItem) => void }) {
   const dispatch = useAppDispatch()
   const unavailable = item.isAvailable === false
 
   return (
     <div className="flex items-center gap-2">
+      <IconButton label={`Edit ${item.name}`} onClick={() => onEdit(item)}>
+        <PencilIcon />
+      </IconButton>
       <IconButton
         label={unavailable ? `Mark ${item.name} available` : `Mark ${item.name} unavailable`}
         onClick={() => dispatch(saveMenu({ id: item._id, body: { isAvailable: unavailable } }))}
@@ -139,6 +151,7 @@ export function MenuAdminPage() {
   const dispatch = useAppDispatch()
   const { menus, categories, saving, error } = useAppSelector((state) => state.catalog)
   const [open, setOpen] = useState(false)
+  const [editing, setEditing] = useState<MenuItem | null>(null)
   const [view, setView] = useState<ViewMode>(readViewMode)
   const [form, setForm] = useState({ name: '', description: '', categoryId: '', price: '' })
   const [images, setImages] = useState<File[]>([])
@@ -169,12 +182,48 @@ export function MenuAdminPage() {
 
   function closeModal() {
     setOpen(false)
+    setEditing(null)
     setForm({ name: '', description: '', categoryId: '', price: '' })
     setImages([])
   }
 
+  function openAdd() {
+    setEditing(null)
+    setForm({ name: '', description: '', categoryId: '', price: '' })
+    setImages([])
+    setOpen(true)
+  }
+
+  function openEdit(item: MenuItem) {
+    setEditing(item)
+    setForm({
+      name: item.name,
+      description: item.description ?? '',
+      categoryId: categoryId(item.category),
+      price: String(item.price),
+    })
+    setImages([])
+    setOpen(true)
+  }
+
   async function onSubmit(event: FormEvent) {
     event.preventDefault()
+    if (editing) {
+      const result = await dispatch(
+        saveMenu({
+          id: editing._id,
+          body: {
+            name: form.name,
+            description: form.description,
+            category: form.categoryId,
+            price: Number(form.price),
+          },
+          images,
+        }),
+      )
+      if (saveMenu.fulfilled.match(result)) closeModal()
+      return
+    }
     const result = await dispatch(
       createMenu({
         name: form.name,
@@ -205,7 +254,7 @@ export function MenuAdminPage() {
           <IconButton label="Card view" active={view === 'cards'} onClick={() => changeView('cards')}>
             <CardsIcon />
           </IconButton>
-          <button className={btn} onClick={() => setOpen(true)}>
+          <button className={btn} onClick={openAdd}>
             Add Menu
           </button>
         </div>
@@ -285,7 +334,7 @@ export function MenuAdminPage() {
                     </div>
                   </td>
                   <td>
-                    <MenuActions item={item} />
+                    <MenuActions item={item} onEdit={openEdit} />
                   </td>
                 </tr>
               ))}
@@ -312,13 +361,13 @@ export function MenuAdminPage() {
                   </span>
                   {item.isFeatured && <span className={pill('ready')}>Featured</span>}
                 </div>
-                <MenuActions item={item} />
+                <MenuActions item={item} onEdit={openEdit} />
               </div>
             </article>
           ))}
         </div>
       )}
-      <Dialog title="Add Menu" open={open} onClose={closeModal}>
+      <Dialog title={editing ? 'Edit Menu' : 'Add Menu'} open={open} onClose={closeModal}>
         <form className={stack} onSubmit={onSubmit}>
           <div className="grid gap-3 md:grid-cols-2">
             <Field label="Name">
@@ -348,11 +397,23 @@ export function MenuAdminPage() {
           <Field label="Description">
             <textarea value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} />
           </Field>
-          <Field label="Photos">
-            <input type="file" accept="image/*" multiple onChange={(event) => setImages(Array.from(event.target.files ?? []))} />
+          {editing && (
+            <div className="flex items-center gap-3">
+              <MenuPhoto item={editing} className="size-16 rounded-xl" />
+              <p className={muted}>Current photo. Choose new files only if you want to replace it.</p>
+            </div>
+          )}
+          <Field label={editing ? 'Replace photos' : 'Photos'}>
+            <input
+              key={editing?._id ?? 'new'}
+              type="file"
+              accept="image/*"
+              multiple
+              onChange={(event) => setImages(Array.from(event.target.files ?? []))}
+            />
           </Field>
           <button className={`${btn} w-fit`} disabled={saving}>
-            {saving ? 'Saving…' : 'Add Menu'}
+            {saving ? 'Saving…' : editing ? 'Save changes' : 'Add Menu'}
           </button>
         </form>
       </Dialog>

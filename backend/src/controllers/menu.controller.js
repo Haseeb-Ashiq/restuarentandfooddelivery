@@ -68,11 +68,27 @@ const getMenu = async (req, res) => {
 const updateMenu = async (req, res) => {
     try {
         const id = req.params.id;
-        if (!isMenuExist({ _id: id })) throw new Error("Menu not found.")
-        const updatedMenu = await menuModels.findByIdAndUpdate(id, { ...req.body }, { new: true }).exec();
-        return res.status(200).json({ data: { updatedMenu } })
+        const existing = await menuModels.findById(id).exec();
+        if (!existing) return res.status(404).json("Menu not found.");
+        const updates = {};
+        if (typeof req.body.name === "string") updates.name = req.body.name;
+        if (typeof req.body.description === "string") updates.description = req.body.description;
+        if (req.body.price !== undefined) updates.price = Number(req.body.price);
+        const category = req.body.category || req.body.catagory;
+        if (category) updates.category = category;
+        if (req.body.isAvailable !== undefined) {
+            updates.isAvailable = req.body.isAvailable === true || req.body.isAvailable === "true";
+        }
+        if (req.body.isFeatured !== undefined) {
+            updates.isFeatured = req.body.isFeatured === true || req.body.isFeatured === "true";
+        }
+        if (req.files && req.files.length) {
+            updates.images = req.files.map((file) => `localhost:5000/public/${file.filename}`);
+        }
+        const updatedMenu = await menuModels.findByIdAndUpdate(id, updates, { new: true }).exec();
+        return res.status(200).json({ data: { updatedMenu } });
     } catch (error) {
-        return res.status(500).json(error.message)
+        return res.status(500).json(error.message);
     }
 }
 

@@ -97,9 +97,9 @@ export const createMenu = createAsyncThunk(
 
 export const saveMenu = createAsyncThunk(
   'catalog/menu/save',
-  async (input: { id: string; body: Partial<MenuItem> }, { rejectWithValue }) => {
+  async (input: { id: string; body: Partial<MenuItem>; images?: File[] }, { rejectWithValue }) => {
     try {
-      return await updateMenu(input.id, input.body)
+      return await updateMenu(input.id, input.body, input.images)
     } catch (error) {
       return rejectWithValue(errorMessage(error))
     }
@@ -220,10 +220,16 @@ const catalogSlice = createSlice({
         state.saving = false
         state.error = String(action.payload)
       })
+      .addCase(saveMenu.pending, (state) => {
+        state.saving = true
+        state.error = null
+      })
       .addCase(saveMenu.fulfilled, (state, action) => {
+        state.saving = false
         state.menus = state.menus.map((item) => (item._id === action.payload._id ? action.payload : item))
       })
       .addCase(saveMenu.rejected, (state, action) => {
+        state.saving = false
         state.error = String(action.payload)
       })
       .addCase(removeMenu.fulfilled, (state, action) => {
