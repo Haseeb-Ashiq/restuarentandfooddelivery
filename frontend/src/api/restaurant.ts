@@ -1,0 +1,123 @@
+import { api } from './client'
+import type { Category, DiningTable, MenuItem, Order, OrderType, Pagination, SalesStats } from '../types'
+
+export async function fetchCategories() {
+  const { data } = await api.get('/api/v1/catagory/get-catagories')
+  return (data.data.catagories ?? []) as Category[]
+}
+
+export async function addCategory(input: { name: string; description: string; image: File }) {
+  const body = new FormData()
+  body.append('name', input.name)
+  body.append('description', input.description)
+  body.append('image', input.image)
+  const { data } = await api.post('/api/v1/catagory/add-catagory', body)
+  return data.data.catagory as Category
+}
+
+export async function updateCategory(id: string, body: Partial<Category>) {
+  const { data } = await api.patch(`/api/v1/catagory/update-catagory/${id}`, body)
+  return data.data.updatedCatagory as Category
+}
+
+export async function deleteCategory(id: string) {
+  await api.delete(`/api/v1/catagory/delete-catagory/${id}`)
+}
+
+export async function fetchMenus() {
+  const { data } = await api.get('/api/v1/menu/get-menues')
+  return (data.data.menues ?? []) as MenuItem[]
+}
+
+export async function addMenu(input: {
+  name: string
+  description: string
+  categoryId: string
+  price: number
+  images: File[]
+}) {
+  const body = new FormData()
+  body.append('name', input.name)
+  body.append('description', input.description)
+  body.append('catagory', input.categoryId)
+  body.append('price', String(input.price))
+  input.images.forEach((file) => body.append('image', file))
+  const { data } = await api.post('/api/v1/menu/add-menu', body)
+  return data.data.menu as MenuItem
+}
+
+export async function updateMenu(id: string, body: Partial<MenuItem>) {
+  const { data } = await api.patch(`/api/v1/menu/update-menu/${id}`, body)
+  return data.data.updatedMenu as MenuItem
+}
+
+export async function deleteMenu(id: string) {
+  await api.delete(`/api/v1/menu/delete-menu/${id}`)
+}
+
+export async function fetchTables() {
+  const { data } = await api.get('/api/v1/table/get-tables')
+  return (data.data.tables ?? []) as DiningTable[]
+}
+
+export async function addTable(capacity: number) {
+  const { data } = await api.post('/api/v1/table/add-table', { capacity })
+  return data.data.table as DiningTable
+}
+
+export async function updateTable(id: string, body: Partial<DiningTable>) {
+  const { data } = await api.patch(`/api/v1/table/update-table/${id}`, body)
+  return data.data.updatedTable as DiningTable
+}
+
+export async function deleteTable(id: string) {
+  await api.delete(`/api/v1/table/delete-table/${id}`)
+}
+
+export async function fetchOrders(
+  page = 1,
+  limit = 10,
+  filters?: { q?: string; status?: string; date?: string; tzOffset?: number },
+) {
+  const { data } = await api.get('/api/v1/order/get-orders', {
+    params: {
+      page,
+      limit,
+      ...(filters?.q ? { q: filters.q } : {}),
+      ...(filters?.status ? { status: filters.status } : {}),
+      ...(filters?.date ? { date: filters.date, tzOffset: filters.tzOffset ?? new Date().getTimezoneOffset() } : {}),
+    },
+  })
+  return data.data as { orders: Order[]; pagination: Pagination }
+}
+
+export async function fetchSalesStats() {
+  const { data } = await api.get('/api/v1/order/sales-stats', {
+    params: { tzOffset: new Date().getTimezoneOffset() },
+  })
+  return data.data as SalesStats
+}
+
+export async function updateOrderStatus(id: string, status: Order['status'], cancelReason?: string) {
+  const { data } = await api.patch(`/api/v1/order/update-status/${id}`, { status, cancelReason })
+  return data.data.order as Order
+}
+
+export async function placeOrder(input: {
+  items: {
+    menuItem: string
+    name: string
+    unitPrice: number
+    quantity: number
+    specialInstructions?: string
+  }[]
+  customer?: string
+  table?: string
+  orderType: OrderType
+  guestName?: string
+  guestPhone?: string
+  deliveryAddress?: { line1: string; area?: string; city: string; notes?: string }
+}) {
+  const { data } = await api.post('/api/v1/order/add-order', input)
+  return data.data.order as Order
+}

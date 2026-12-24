@@ -1,0 +1,157 @@
+import { useEffect } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { mediaUrl, money, categoryId } from '../lib/format'
+import { useAppDispatch, useAppSelector } from '../store/hooks'
+import { addToCart } from '../store/slices/cartSlice'
+import { loadCatalog } from '../store/slices/catalogSlice'
+import type { MenuItem } from '../types'
+import { alert, btn, btnGhost, chip, control, display, empty, grid, kicker, muted, page, title } from '../ui'
+
+function DishCard({ item, categoryName }: { item: MenuItem; categoryName?: string }) {
+  const dispatch = useAppDispatch()
+  const photo = mediaUrl(item.images?.[0])
+  return (
+    <article className="flex flex-col overflow-hidden rounded-2xl border border-line bg-paper shadow-[0_18px_50px_rgba(28,20,16,0.08)]">
+      <div className="grid aspect-4/3 place-items-center bg-linear-to-br from-[#efe2d0] to-[#d7c3a6] font-serif text-3xl text-ink-soft">
+        {photo ? <img className="h-full w-full object-cover" src={photo} alt="" /> : item.name.slice(0, 1)}
+      </div>
+      <div className="flex flex-1 flex-col gap-2 p-4">
+        <div className="flex items-center justify-between gap-3">
+          <strong>{item.name}</strong>
+          <span className="font-serif text-xl">{money(item.price)}</span>
+        </div>
+        <p className={muted}>{categoryName || 'Kitchen'}</p>
+        <p>{item.description || 'Prepared to order.'}</p>
+        <button
+          className={`${btn} mt-auto`}
+          disabled={item.isAvailable === false}
+          onClick={() =>
+            dispatch(
+              addToCart({
+                menuItem: item._id,
+                name: item.name,
+                unitPrice: Number(item.price),
+                image: item.images?.[0],
+              }),
+            )
+          }
+        >
+          {item.isAvailable === false ? 'Sold out' : 'Add to cart'}
+        </button>
+      </div>
+    </article>
+  )
+}
+
+export function HomePage() {
+  const dispatch = useAppDispatch()
+  const { menus, categories, status, error } = useAppSelector((state) => state.catalog)
+
+  useEffect(() => {
+    void dispatch(loadCatalog())
+  }, [dispatch])
+
+  const names = new Map(categories.map((category) => [category._id, category.name]))
+  const featured = menus.filter((item) => item.isFeatured || item.isAvailable !== false).slice(0, 3)
+
+  return (
+    <div className={page}>
+      <section className="grid items-end gap-10 py-6 pb-10 lg:grid-cols-[1.15fr_0.85fr]">
+        <div>
+          <p className={kicker}>Dining room · open tonight</p>
+          <h1 className={display}>Supper, with the lights low.</h1>
+          <p className="max-w-xl text-lg text-ink-soft">
+            Wood fire, a short menu, and tables that stay yours for the evening. Order for the room, the counter, or the walk home.
+          </p>
+          <div className="mt-6 flex flex-wrap gap-3">
+            <Link className={btn} to="/menu">See the menu</Link>
+            <Link className={btnGhost} to="/register">Keep a guest profile</Link>
+          </div>
+        </div>
+        <aside className="flex min-h-70 flex-col justify-between rounded-[1.6rem] bg-ink bg-[radial-gradient(circle_at_80%_10%,rgba(232,176,92,0.45),transparent_32%),linear-gradient(160deg,#2a211c,#1c1410_60%)] p-6 text-[#f7f1e8]">
+          <p className={`${kicker} text-gold`}>Tonight</p>
+          <strong className="font-serif text-3xl font-medium">First seating at five. Last plates at ten.</strong>
+          <div className="grid gap-1 text-[0.95rem] opacity-85">
+            <span>Dine-in · takeaway · delivery</span>
+            <span>Kitchen closes when the fire does</span>
+          </div>
+        </aside>
+      </section>
+
+      {error && <p className={alert}>{error}</p>}
+
+      <div className="mt-6 mb-4 flex items-end justify-between gap-4">
+        <h2 className={title}>From the pass</h2>
+        <Link to="/menu">Full menu</Link>
+      </div>
+      {status === 'loading' && menus.length === 0 ? (
+        <p className={empty}>Setting the table…</p>
+      ) : featured.length === 0 ? (
+        <p className={empty}>The kitchen has not posted dishes yet. Add them from the staff floor.</p>
+      ) : (
+        <div className={grid}>
+          {featured.map((item) => (
+            <DishCard key={item._id} item={item} categoryName={names.get(categoryId(item.category))} />
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+export function MenuPage() {
+  const dispatch = useAppDispatch()
+  const { menus, categories, error } = useAppSelector((state) => state.catalog)
+  const [params] = useSearchParams()
+  const filter = params.get('category') ?? 'all'
+  const query = params.get('q') ?? ''
+
+  useEffect(() => {
+    if (menus.length === 0) void dispatch(loadCatalog())
+  }, [dispatch, menus.length])
+
+  const names = new Map(categories.map((category) => [category._id, category.name]))
+  const visible = menus.filter((item) => {
+    const matchesCategory = filter === 'all' || categoryId(item.category) === filter
+    const haystack = `${item.name} ${item.description ?? ''}`.toLowerCase()
+    return matchesCategory && haystack.includes(query.toLowerCase())
+  })
+
+  return (
+    <div className={page}>
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className={kicker}>The card</p>
+          <h2 className={title}>What the kitchen is cooking</h2>
+        </div>
+        <form action="/menu">
+          <input className={`${control} max-w-60`} name="q" defaultValue={query} placeholder="Search dishes" />
+        </form>
+      </div>
+      <div className="mb-4 flex flex-wrap gap-2">
+        <Link className={chip(filter === 'all')} to="/menu">All</Link>
+        {categories.map((category) => (
+          <Link
+            key={category._id}
+            className={chip(filter === category._id)}
+            to={`/menu?category=${category._id}`}
+          >
+            {category.name}
+          </Link>
+        ))}
+      </div>
+      {error && <p className={alert}>{error}</p>}
+      {visible.length === 0 ? (
+        <p className={empty}>Nothing matches that yet.</p>
+      ) : (
+        <div className={grid}>
+          {visible.map((item) => (
+            <DishCard key={item._id} item={item} categoryName={names.get(categoryId(item.category))} />
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+export { DishCard }

@@ -1,0 +1,137 @@
+export type StaffRole = 'admin' | 'manager' | 'waiter' | 'cashier' | 'customer'
+
+export type OrderType = 'dine-in' | 'takeaway' | 'delivery'
+
+export type OrderStatus =
+  | 'pending'
+  | 'preparing'
+  | 'ready'
+  | 'served'
+  | 'completed'
+  | 'cancelled'
+
+export type TableStatus = 'available' | 'occupied' | 'reserved' | 'out_of_service'
+
+export interface StaffUser {
+  _id: string
+  name: string
+  email: string
+  role: StaffRole
+  phone?: string
+  isActive?: boolean
+  token?: string
+  createdAt?: string
+}
+
+export interface Customer {
+  _id: string
+  name: string
+  phone?: string
+  email?: string
+  loyaltyPoints?: number
+  notes?: string
+  token?: string
+  createdAt?: string
+}
+
+export interface Category {
+  _id: string
+  name: string
+  description?: string
+  image?: { name?: string; url?: string }
+  isActive?: boolean
+  createdAt?: string
+}
+
+export interface MenuItem {
+  _id: string
+  name: string
+  category: string | { _id: string; name?: string }
+  description?: string
+  price: number
+  images?: string[]
+  isAvailable?: boolean
+  isFeatured?: boolean
+  preparationTimeMinutes?: number
+  createdAt?: string
+}
+
+export interface DiningTable {
+  _id: string
+  tableNumber: string
+  capacity: number
+  status: TableStatus
+  createdAt?: string
+}
+
+export interface OrderLine {
+  menuItem: string
+  name: string
+  unitPrice: number
+  quantity: number
+  subtotal?: number
+  specialInstructions?: string
+}
+
+export interface DeliveryAddress {
+  line1: string
+  area?: string
+  city: string
+  notes?: string
+}
+
+export interface Order {
+  _id: string
+  orderNumber: string
+  customer?: string | { _id?: string; name?: string; email?: string }
+  table?: string | { _id?: string; tableNumber?: string; capacity?: number }
+  orderType: OrderType
+  guestName?: string
+  guestPhone?: string
+  deliveryAddress?: DeliveryAddress
+  items: OrderLine[]
+  subtotal: number
+  status: OrderStatus
+  cancelReason?: string
+  createdAt?: string
+}
+
+export interface Pagination {
+  totalOrders: number
+  totalPages: number
+  currentPage: number
+  limit: number
+}
+
+export interface SalesPoint {
+  label: string
+  revenue: number
+  orders: number
+  hour?: number
+  year?: number
+  month?: number
+}
+
+export interface SalesStats {
+  revenue: {
+    today: number
+    month: number
+    total: number
+    todayOrders: number
+    monthOrders: number
+    totalOrders: number
+  }
+  todaySales: SalesPoint[]
+  monthSales: SalesPoint[]
+  statusBreakdown: { status: OrderStatus; orders: number }[]
+  typeBreakdown: { orderType: OrderType; orders: number }[]
+}
+
+export interface CartItem {
+  menuItem: string
+  name: string
+  unitPrice: number
+  quantity: number
+  image?: string
+  specialInstructions?: string
+}

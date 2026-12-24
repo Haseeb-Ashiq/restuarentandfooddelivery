@@ -1,0 +1,274 @@
+import { useEffect, useMemo, useState } from 'react'
+import type { FormEvent } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { categoryId, mediaUrl, money } from '../lib/format'
+import { useAppDispatch, useAppSelector } from '../store/hooks'
+import { loadCatalog } from '../store/slices/catalogSlice'
+import { clearOrderError, submitOrder } from '../store/slices/ordersSlice'
+import { loadCustomers } from '../store/slices/peopleSlice'
+import type { MenuItem, OrderType } from '../types'
+import { alert, btn, chip, control, empty, kicker, muted, panel, stack, title } from '../ui'
+
+interface DraftLine {
+  menuItem: string
+  name: string
+  unitPrice: number
+  quantity: number
+}
+
+export function StaffTicketPage() {
+  const dispatch = useAppDispatch()
+  const navigate = useNavigate()
+  const { menus, categories, tables } = useAppSelector((state) => state.catalog)
+  const customers = useAppSelector((state) => state.people.customers)
+  const { placing, error } = useAppSelector((state) => state.orders)
+  const [lines, setLines] = useState<DraftLine[]>([])
+  const [orderType, setOrderType] = useState<OrderType>('dine-in')
+  const [table, setTable] = useState('')
+  const [customer, setCustomer] = useState('')
+  const [line1, setLine1] = useState('')
+  const [area, setArea] = useState('')
+  const [city, setCity] = useState('')
+  const [notes, setNotes] = useState('')
+  const [filter, setFilter] = useState('all')
+  const [query, setQuery] = useState('')
+
+  useEffect(() => {
+    void dispatch(loadCatalog())
+    void dispatch(loadCustomers())
+  }, [dispatch])
+
+  const names = useMemo(
+    () => new Map(categories.map((category) => [category._id, category.name])),
+    [categories],
+  )
+
+  const visible = menus.filter((item) => {
+    const matchesCategory = filter === 'all' || categoryId(item.category) === filter
+    const haystack = `${item.name} ${item.description ?? ''}`.toLowerCase()
+    return matchesCategory && haystack.includes(query.trim().toLowerCase())
+  })
+
+  const total = useMemo(
+    () => lines.reduce((sum, line) => sum + line.unitPrice * line.quantity, 0),
+    [lines],
+  )
+
+  function quantityOf(id: string) {
+    return lines.find((line) => line.menuItem === id)?.quantity ?? 0
+  }
+
+  function addDish(dish: MenuItem) {
+    if (dish.isAvailable === false) return
+    setLines((current) => {
+      const existing = current.find((line) => line.menuItem === dish._id)
+      if (existing) {
+        return current.map((line) =>
+          line.menuItem === dish._id ? { ...line, quantity: line.quantity + 1 } : line,
+        )
+      }
+      return [
+        ...current,
+        { menuItem: dish._id, name: dish.name, unitPrice: Number(dish.price), quantity: 1 },
+      ]
+    })
+  }
+
+  function changeQuantity(id: string, quantity: number) {
+    setLines((current) => {
+      if (quantity < 1) return current.filter((line) => line.menuItem !== id)
+      return current.map((line) => (line.menuItem === id ? { ...line, quantity } : line))
+    })
+  }
+
+  async function onSubmit(event: FormEvent) {
+    event.preventDefault()
+    if (lines.length === 0) return
+    if (orderType === 'delivery' && !customer) return
+    const guest = customers.find((item) => item._id === customer)
+    dispatch(clearOrderError())
+    const result = await dispatch(
+      submitOrder({
+        orderType,
+        customer: customer || undefined,
+        table: orderType === 'dine-in' ? table || undefined : undefined,
+        guestName: guest?.name,
+        guestPhone: guest?.phone,
+        deliveryAddress:
+          orderType === 'delivery'
+            ? { line1: line1.trim(), area: area.trim(), city: city.trim(), notes: notes.trim() }
+            : undefined,
+        items: lines,
+      }),
+    )
+    if (submitOrder.fulfilled.match(result)) navigate('/staff/orders')
+  }
+
+  return (
+    <div className={stack}>
+      <div>
+        <p className={kicker}>Service</p>
+        <h2 className={title}>New ticket</h2>
+      </div>
+      <form className="grid items-start gap-4 xl:grid-cols-[1.5fr_0.8fr]" onSubmit={onSubmit}>
+        <div className={stack}>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className={chip(filter === 'all')} onClick={() => setFilter('all')}>
+                All
+              </button>
+              {categories.map((category) => (
+                <button
+                  key={category._id}
+                  type="button"
+                  className={chip(filter === category._id)}
+                  onClick={() => setFilter(category._id)}
+                >
+                  {category.name}
+                </button>
+              ))}
+            </div>
+            <input
+              className={`${control} max-w-56`}
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Search dishes"
+            />
+          </div>
+          {visible.length === 0 ? (
+            <p className={empty}>No dishes match that.</p>
+          ) : (
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
+              {visible.map((item) => {
+                const photo = mediaUrl(item.images?.[0])
+                const count = quantityOf(item._id)
+                const soldOut = item.isAvailable === false
+                return (
+                  <article
+                    key={item._id}
+                    className="flex w-full max-w-44 flex-col overflow-hidden rounded-xl border border-line bg-paper"
+                  >
+                    <div className="grid h-30 overflow-hidden place-items-center bg-linear-to-br from-[#efe2d0] to-[#d7c3a6] font-serif text-xl text-ink-soft">
+                      {photo ? <img className="h-30 w-full max-h-30 object-cover" src={photo} alt="" /> : item.name.slice(0, 1)}
+                    </div>
+                    <div className="flex flex-1 flex-col gap-1 p-2.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <strong className="text-sm leading-tight">{item.name}</strong>
+                        <span className="font-serif text-sm">{money(item.price)}</span>
+                      </div>
+                      <p className={`${muted} text-xs`}>{names.get(categoryId(item.category)) || 'Kitchen'}</p>
+                      {count > 0 ? (
+                        <div className="mt-auto flex items-center justify-between gap-2 pt-1">
+                          <div className="inline-flex items-center rounded-full border border-line">
+                            <button type="button" className="size-7 text-sm" onClick={() => changeQuantity(item._id, count - 1)}>
+                              −
+                            </button>
+                            <span className="text-sm">{count}</span>
+                            <button type="button" className="size-7 text-sm" onClick={() => addDish(item)}>
+                              +
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          className={`${btn} mt-auto px-2 py-1 text-xs`}
+                          disabled={soldOut}
+                          onClick={() => addDish(item)}
+                        >
+                          {soldOut ? 'Sold out' : 'Add'}
+                        </button>
+                      )}
+                    </div>
+                  </article>
+                )
+              })}
+            </div>
+          )}
+        </div>
+        <aside className={`${panel} ${stack} xl:sticky xl:top-20`}>
+          <h3 className="font-serif text-2xl">Ticket</h3>
+          {lines.length === 0 ? (
+            <p className={muted}>Choose a dish card to start the ticket.</p>
+          ) : (
+            lines.map((line) => (
+              <div className="flex items-center justify-between gap-3" key={line.menuItem}>
+                <span>{line.quantity} × {line.name}</span>
+                <div className="flex items-center gap-2">
+                  <span>{money(line.unitPrice * line.quantity)}</span>
+                  <button
+                    type="button"
+                    className="text-sm text-danger"
+                    onClick={() => changeQuantity(line.menuItem, 0)}
+                  >
+                    Remove
+                  </button>
+                </div>
+              </div>
+            ))
+          )}
+          <label className="grid gap-1 text-sm">
+            <span className={muted}>Order type</span>
+            <select className={control} value={orderType} onChange={(event) => setOrderType(event.target.value as OrderType)}>
+              <option value="dine-in">Dine in</option>
+              <option value="takeaway">Takeaway</option>
+              <option value="delivery">Delivery</option>
+            </select>
+          </label>
+          {orderType === 'dine-in' && (
+            <label className="grid gap-1 text-sm">
+              <span className={muted}>Table</span>
+              <select className={control} value={table} onChange={(event) => setTable(event.target.value)}>
+                <option value="">No table</option>
+                {tables.map((item) => (
+                  <option key={item._id} value={item._id}>
+                    {item.tableNumber} · {item.status}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <label className="grid gap-1 text-sm">
+            <span className={muted}>Guest</span>
+            <select
+              className={control}
+              value={customer}
+              required={orderType === 'delivery'}
+              onChange={(event) => setCustomer(event.target.value)}
+            >
+              <option value="">{orderType === 'delivery' ? 'Choose a registered guest' : 'Walk-in'}</option>
+              {customers.map((item) => (
+                <option key={item._id} value={item._id}>{item.name}</option>
+              ))}
+            </select>
+          </label>
+          {orderType === 'delivery' && (
+            <>
+              <label className="grid gap-1 text-sm">
+                <span className={muted}>Street address</span>
+                <input className={control} value={line1} onChange={(event) => setLine1(event.target.value)} required />
+              </label>
+              <label className="grid gap-1 text-sm">
+                <span className={muted}>Area</span>
+                <input className={control} value={area} onChange={(event) => setArea(event.target.value)} />
+              </label>
+              <label className="grid gap-1 text-sm">
+                <span className={muted}>City</span>
+                <input className={control} value={city} onChange={(event) => setCity(event.target.value)} required />
+              </label>
+              <label className="grid gap-1 text-sm">
+                <span className={muted}>Delivery notes</span>
+                <input className={control} value={notes} onChange={(event) => setNotes(event.target.value)} />
+              </label>
+            </>
+          )}
+          <strong className="font-serif text-3xl font-medium">{money(total)}</strong>
+          {error && <p className={alert}>{error}</p>}
+          <button className={btn} disabled={placing || lines.length === 0}>
+            {placing ? 'Sending…' : 'Send to the kitchen'}
+          </button>
+        </aside>
+      </form>
+    </div>
+  )
+}

@@ -14,6 +14,14 @@ const orderSchema = new mongoose.Schema({
   customer: { type: mongoose.Schema.Types.ObjectId, ref: 'Customer' },
   table: { type: mongoose.Schema.Types.ObjectId, ref: 'Table' }, // Null for takeaway/delivery
   orderType: { type: String, enum: ['dine-in', 'takeaway', 'delivery'], default: 'dine-in' },
+  guestName: { type: String, trim: true },
+  guestPhone: { type: String, trim: true },
+  deliveryAddress: {
+    line1: { type: String, trim: true },
+    area: { type: String, trim: true },
+    city: { type: String, trim: true },
+    notes: { type: String, trim: true },
+  },
   items: [orderItemSchema],
   subtotal: { type: Number, required: true, default: 0 },
   status: { 
