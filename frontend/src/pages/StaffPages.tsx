@@ -7,15 +7,11 @@ import { categoryId, money, refName, when } from '../lib/format'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { clearAuthError, signInStaff } from '../store/slices/authSlice'
 import {
-  clearCatalogError,
-  createCategory,
   createMenu,
   createTable,
   loadCatalog,
-  removeCategory,
   removeMenu,
   removeTable,
-  saveCategory,
   saveMenu,
   saveTable,
 } from '../store/slices/catalogSlice'
@@ -144,77 +140,6 @@ export function DashboardPage() {
             </tbody>
           </table>
         )}
-      </div>
-    </div>
-  )
-}
-
-export function CategoriesPage() {
-  const dispatch = useAppDispatch()
-  const { categories, saving, error } = useAppSelector((state) => state.catalog)
-  const [name, setName] = useState('')
-  const [description, setDescription] = useState('')
-  const [image, setImage] = useState<File | null>(null)
-
-  useEffect(() => {
-    void dispatch(loadCatalog())
-  }, [dispatch])
-
-  async function onSubmit(event: FormEvent) {
-    event.preventDefault()
-    if (!image) return
-    const result = await dispatch(createCategory({ name, description, image }))
-    if (createCategory.fulfilled.match(result)) {
-      setName('')
-      setDescription('')
-      setImage(null)
-    }
-  }
-
-  return (
-    <div className={stack}>
-      <div>
-        <p className={kicker}>Menu</p>
-        <h2 className={title}>Categories</h2>
-      </div>
-      {error && (
-        <p className={alert}>
-          {error} <button className={`${btnGhost} ${btnSmall}`} onClick={() => dispatch(clearCatalogError())}>Dismiss</button>
-        </p>
-      )}
-      <form className={`${panel} ${stack}`} onSubmit={onSubmit}>
-        <div className={splitEven}>
-          <Field label="Name"><input value={name} onChange={(event) => setName(event.target.value)} required /></Field>
-          <Field label="Photo"><input type="file" accept="image/*" onChange={(event) => setImage(event.target.files?.[0] ?? null)} required /></Field>
-        </div>
-        <Field label="Description"><textarea value={description} onChange={(event) => setDescription(event.target.value)} /></Field>
-        <button className={`${btn} w-fit`} disabled={saving}>{saving ? 'Saving…' : 'Add category'}</button>
-      </form>
-      <div className={panel}>
-        <table className={sheet}>
-          <thead><tr><th>Name</th><th>Active</th><th></th></tr></thead>
-          <tbody>
-            {categories.map((category) => (
-              <tr key={category._id}>
-                <td>
-                  <strong>{category.name}</strong>
-                  <div className={muted}>{category.description}</div>
-                </td>
-                <td>
-                  <button
-                    className={`${btnGhost} ${btnSmall}`}
-                    onClick={() => dispatch(saveCategory({ id: category._id, body: { isActive: !category.isActive } }))}
-                  >
-                    {category.isActive === false ? 'Hidden' : 'Shown'}
-                  </button>
-                </td>
-                <td>
-                  <button className={btnDanger} onClick={() => dispatch(removeCategory(category._id))}>Delete</button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
       </div>
     </div>
   )

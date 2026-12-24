@@ -1,0 +1,262 @@
+import { useEffect, useState } from 'react'
+import type { FormEvent, ReactNode } from 'react'
+import { Dialog, Field } from '../components/Layout'
+import { mediaUrl } from '../lib/format'
+import { useAppDispatch, useAppSelector } from '../store/hooks'
+import {
+  clearCatalogError,
+  createCategory,
+  loadCatalog,
+  removeCategory,
+  saveCategory,
+} from '../store/slices/catalogSlice'
+import type { Category } from '../types'
+import { alert, btn, btnGhost, btnSmall, empty, grid, kicker, muted, panel, pill, sheet, stack, title } from '../ui'
+
+type ViewMode = 'list' | 'cards'
+
+const VIEW_KEY = 'rf_category_view'
+
+function readViewMode(): ViewMode {
+  return localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'cards'
+}
+
+function IconButton({
+  label,
+  active,
+  danger,
+  onClick,
+  children,
+}: {
+  label: string
+  active?: boolean
+  danger?: boolean
+  onClick: () => void
+  children: ReactNode
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+      className={`grid size-9 cursor-pointer place-items-center rounded-full border ${
+        danger
+          ? 'border-red-200 text-danger'
+          : active
+            ? 'border-ink bg-ink text-cream'
+            : 'border-line bg-transparent text-ink'
+      }`}
+    >
+      {children}
+    </button>
+  )
+}
+
+function ListIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+      <path d="M8 7h12M8 12h12M8 17h12" />
+      <path d="M4 7h.01M4 12h.01M4 17h.01" />
+    </svg>
+  )
+}
+
+function CardsIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+      <rect x="4" y="4" width="7" height="7" rx="1.2" />
+      <rect x="13" y="4" width="7" height="7" rx="1.2" />
+      <rect x="4" y="13" width="7" height="7" rx="1.2" />
+      <rect x="13" y="13" width="7" height="7" rx="1.2" />
+    </svg>
+  )
+}
+
+function EyeIcon({ off }: { off?: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+      <path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" />
+      <circle cx="12" cy="12" r="2.6" />
+      {off && <path d="M4 20 20 4" />}
+    </svg>
+  )
+}
+
+function TrashIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+      <path d="M5 7h14M10 7V5h4v2M8 7l.8 12h6.4L16 7" />
+    </svg>
+  )
+}
+
+function CategoryPhoto({ category, className }: { category: Category; className: string }) {
+  const photo = mediaUrl(category.image?.url)
+  const [failed, setFailed] = useState(false)
+
+  if (!photo || failed) {
+    return (
+      <div className={`grid place-items-center bg-linear-to-br from-[#efe2d0] to-[#d7c3a6] font-serif text-2xl text-ink-soft ${className}`}>
+        {category.name.slice(0, 1)}
+      </div>
+    )
+  }
+
+  return <img className={`object-cover ${className}`} src={photo} alt={category.name} onError={() => setFailed(true)} />
+}
+
+function CategoryActions({ category }: { category: Category }) {
+  const dispatch = useAppDispatch()
+  const hidden = category.isActive === false
+
+  return (
+    <div className="flex items-center gap-2">
+      <IconButton
+        label={hidden ? `Show ${category.name}` : `Hide ${category.name}`}
+        onClick={() => dispatch(saveCategory({ id: category._id, body: { isActive: hidden } }))}
+      >
+        <EyeIcon off={hidden} />
+      </IconButton>
+      <IconButton label={`Delete ${category.name}`} danger onClick={() => dispatch(removeCategory(category._id))}>
+        <TrashIcon />
+      </IconButton>
+    </div>
+  )
+}
+
+export function CategoriesPage() {
+  const dispatch = useAppDispatch()
+  const { categories, saving, error } = useAppSelector((state) => state.catalog)
+  const [open, setOpen] = useState(false)
+  const [view, setView] = useState<ViewMode>(readViewMode)
+  const [name, setName] = useState('')
+  const [description, setDescription] = useState('')
+  const [image, setImage] = useState<File | null>(null)
+
+  useEffect(() => {
+    void dispatch(loadCatalog())
+  }, [dispatch])
+
+  function changeView(next: ViewMode) {
+    setView(next)
+    localStorage.setItem(VIEW_KEY, next)
+  }
+
+  function closeModal() {
+    setOpen(false)
+    setName('')
+    setDescription('')
+    setImage(null)
+  }
+
+  async function onSubmit(event: FormEvent) {
+    event.preventDefault()
+    if (!image) return
+    const result = await dispatch(createCategory({ name, description, image }))
+    if (createCategory.fulfilled.match(result)) closeModal()
+  }
+
+  return (
+    <div className={stack}>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className={kicker}>Menu</p>
+          <h2 className={title}>Categories</h2>
+        </div>
+        <div className="flex items-center gap-2">
+          <IconButton label="List view" active={view === 'list'} onClick={() => changeView('list')}>
+            <ListIcon />
+          </IconButton>
+          <IconButton label="Card view" active={view === 'cards'} onClick={() => changeView('cards')}>
+            <CardsIcon />
+          </IconButton>
+          <button className={btn} onClick={() => setOpen(true)}>
+            Add category
+          </button>
+        </div>
+      </div>
+      {error && (
+        <p className={alert}>
+          {error}{' '}
+          <button className={`${btnGhost} ${btnSmall}`} onClick={() => dispatch(clearCatalogError())}>
+            Dismiss
+          </button>
+        </p>
+      )}
+      {categories.length === 0 ? (
+        <p className={empty}>No categories yet. Add the first one to start the menu.</p>
+      ) : view === 'list' ? (
+        <div className={`${panel} overflow-x-auto`}>
+          <table className={sheet}>
+            <thead>
+              <tr>
+                <th>Photo</th>
+                <th>Name</th>
+                <th>Status</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {categories.map((category) => (
+                <tr key={category._id}>
+                  <td>
+                    <CategoryPhoto category={category} className="size-14 rounded-xl" />
+                  </td>
+                  <td>
+                    <strong>{category.name}</strong>
+                    <div className={muted}>{category.description}</div>
+                  </td>
+                  <td>
+                    <span className={pill(category.isActive === false ? 'cancelled' : 'available')}>
+                      {category.isActive === false ? 'Hidden' : 'Shown'}
+                    </span>
+                  </td>
+                  <td>
+                    <CategoryActions category={category} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <div className={grid}>
+          {categories.map((category) => (
+            <article key={category._id} className="overflow-hidden rounded-2xl border border-line bg-paper shadow-[0_18px_50px_rgba(28,20,16,0.08)]">
+              <CategoryPhoto category={category} className="h-40 w-full" />
+              <div className="grid gap-3 p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <strong>{category.name}</strong>
+                    <p className={`${muted} mt-1 text-sm`}>{category.description || 'No description yet.'}</p>
+                  </div>
+                  <span className={pill(category.isActive === false ? 'cancelled' : 'available')}>
+                    {category.isActive === false ? 'Hidden' : 'Shown'}
+                  </span>
+                </div>
+                <CategoryActions category={category} />
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+      <Dialog title="Add category" open={open} onClose={closeModal}>
+        <form className={stack} onSubmit={onSubmit}>
+          <Field label="Name">
+            <input value={name} onChange={(event) => setName(event.target.value)} required />
+          </Field>
+          <Field label="Photo">
+            <input type="file" accept="image/*" onChange={(event) => setImage(event.target.files?.[0] ?? null)} required />
+          </Field>
+          <Field label="Description">
+            <textarea value={description} onChange={(event) => setDescription(event.target.value)} />
+          </Field>
+          <button className={`${btn} w-fit`} disabled={saving}>
+            {saving ? 'Saving…' : 'Add category'}
+          </button>
+        </form>
+      </Dialog>
+    </div>
+  )
+}

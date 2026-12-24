@@ -4,8 +4,8 @@ import { OrderLive } from './components/OrderLive'
 import { AccountPage, CustomerLoginPage, OrdersPage, RegisterPage } from './pages/AccountPages'
 import { CartPage, CheckoutPage } from './pages/CartPages'
 import { HomePage, MenuPage } from './pages/MenuPages'
+import { CategoriesPage } from './pages/CategoriesPage'
 import {
-  CategoriesPage,
   CustomersPage,
   DashboardPage,
   MenuAdminPage,

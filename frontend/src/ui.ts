@@ -4,12 +4,12 @@ export const kicker = 'text-xs font-semibold uppercase tracking-[0.18em] text-em
 export const title = 'font-serif text-[clamp(1.8rem,3vw,2.5rem)] font-medium tracking-tight'
 export const display = 'my-2 font-serif text-[clamp(3rem,6vw,5.4rem)] font-medium leading-[0.92] tracking-tight'
 export const btn =
-  'inline-flex items-center justify-center rounded-full bg-ember px-4 py-2.5 font-medium text-white disabled:cursor-wait disabled:opacity-60'
+  'inline-flex cursor-pointer items-center justify-center rounded-full bg-ember px-4 py-2.5 font-medium text-white disabled:cursor-wait disabled:opacity-60'
 export const btnGhost =
-  'inline-flex items-center justify-center rounded-full border border-current bg-transparent px-4 py-2.5 font-medium'
+  'inline-flex cursor-pointer items-center justify-center rounded-full border border-current bg-transparent px-4 py-2.5 font-medium'
 export const btnSmall = 'px-3 py-1.5 text-sm'
 export const btnDanger =
-  'inline-flex items-center justify-center rounded-full border border-red-200 bg-transparent px-3 py-1.5 text-sm text-danger'
+  'inline-flex cursor-pointer items-center justify-center rounded-full border border-red-200 bg-transparent px-3 py-1.5 text-sm text-danger'
 export const panel = 'rounded-2xl border border-line bg-paper p-4 shadow-[0_18px_50px_rgba(28,20,16,0.06)]'
 export const stack = 'grid gap-3'
 export const split = 'grid items-start gap-4 lg:grid-cols-[1.4fr_0.8fr]'
@@ -40,7 +40,7 @@ export function pill(status?: string) {
 }
 
 export function chip(active: boolean) {
-  return `rounded-full border px-3 py-1.5 text-sm ${
+  return `cursor-pointer rounded-full border px-3 py-1.5 text-sm ${
     active ? 'border-ink bg-ink text-cream' : 'border-line bg-transparent text-ink'
   }`
 }
