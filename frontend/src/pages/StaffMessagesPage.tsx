@@ -5,6 +5,7 @@ import { errorMessage } from '../api/client'
 import { Field } from '../components/Layout'
 import { BusyOverlay, ButtonBusy, PageSpinner } from '../components/Spinner'
 import { mediaUrl, when } from '../lib/format'
+import { socket } from '../lib/socket'
 import { useAppSelector } from '../store/hooks'
 import type { Customer, GuestMessage, GuestMessageThread } from '../types'
 import { alert, btn, empty, kicker, muted, panel, split, stack, title } from '../ui'
@@ -52,12 +53,8 @@ export function StaffMessagesPage() {
       .finally(() => {
         if (!cancelled) setLoading(false)
       })
-    const timer = window.setInterval(() => {
-      void loadThreads().catch(() => undefined)
-    }, 5000)
     return () => {
       cancelled = true
-      window.clearInterval(timer)
     }
   }, [])
 
@@ -87,6 +84,37 @@ export function StaffMessagesPage() {
     }
   }, [selectedId])
 
+  useEffect(() => {
+    const onMessage = (message: GuestMessage) => {
+      if (!message?._id) return
+      const customerId = typeof message.customer === 'string' ? message.customer : String(message.customer)
+      setThreads((current) => {
+        const existing = current.find((thread) => thread.customerId === customerId)
+        const nextThread: GuestMessageThread = {
+          customerId,
+          name: existing?.name,
+          email: existing?.email,
+          phone: existing?.phone,
+          image: existing?.image,
+          lastMessage: message.body,
+          lastFrom: message.from,
+          lastAt: message.createdAt,
+          count: (existing?.count ?? 0) + 1,
+        }
+        return [nextThread, ...current.filter((thread) => thread.customerId !== customerId)]
+      })
+      if (selectedId === customerId) {
+        setMessages((current) => (current.some((item) => item._id === message._id) ? current : [...current, message]))
+      }
+      if (!selectedId) setSelectedId(customerId)
+      void loadThreads()
+    }
+    socket.on('message:created', onMessage)
+    return () => {
+      socket.off('message:created', onMessage)
+    }
+  }, [selectedId])
+
   async function onSubmit(event: FormEvent) {
     event.preventDefault()
     if (!selectedId || !canReply) return
@@ -94,7 +122,7 @@ export function StaffMessagesPage() {
     setError(null)
     try {
       const message = await replyStaffCustomerMessage(selectedId, body)
-      setMessages((current) => [...current, message])
+      setMessages((current) => (current.some((item) => item._id === message._id) ? current : [...current, message]))
       setBody('')
       await loadThreads()
     } catch (reason) {

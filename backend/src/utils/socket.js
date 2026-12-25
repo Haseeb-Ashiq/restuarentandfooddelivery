@@ -1,6 +1,30 @@
 const { Server } = require('socket.io');
-
+const {Redis}= require('ioredis');
 let io;
+const MESSAGE_CHANNEL = 'rueember:messages';
+const pub=new Redis({
+  host:'127.0.0.1',
+  port:'6379'
+})
+const sub=new Redis({
+  host:'127.0.0.1',
+  port:'6379'
+})
+
+function messagePayload(message) {
+  const payload = typeof message.toObject === 'function' ? message.toObject() : { ...message };
+  if (payload._id) payload._id = String(payload._id);
+  if (payload.customer) payload.customer = String(payload.customer._id || payload.customer);
+  if (payload.staff) payload.staff = String(payload.staff._id || payload.staff);
+  return payload;
+}
+
+function deliverMessage(payload) {
+  if (!io || !payload) return;
+  const customerId = payload.customer?._id || payload.customer;
+  if (customerId) io.to(`customer:${customerId}`).emit('message:created', payload);
+  io.to('house').emit('message:created', payload);
+}
 
 function initSocket(httpServer) {
   io = new Server(httpServer, {
@@ -15,17 +39,32 @@ function initSocket(httpServer) {
       socket.join('staff');
     });
 
-    socket.on('join:customer', (customerId) => {
+    socket.on('join:house', () => {
+      socket.join('house');
+    });
+
+    socket.on('join:customer',  (customerId) => {
       if (typeof customerId === 'string' && customerId.trim()) {
         socket.join(`customer:${customerId}`);
       }
     });
-
     socket.on('join:order', (orderId) => {
       if (typeof orderId === 'string' && orderId.trim()) {
         socket.join(`order:${orderId}`);
       }
     });
+  });
+
+  sub.subscribe(MESSAGE_CHANNEL).catch((error) => {
+    console.error('Redis message subscribe error:', error.message);
+  });
+  sub.on('message', (channel, raw) => {
+    if (channel !== MESSAGE_CHANNEL) return;
+    try {
+      deliverMessage(JSON.parse(raw));
+    } catch (error) {
+      console.error('Redis message payload error:', error.message);
+    }
   });
 
   return io;
@@ -53,9 +92,21 @@ function emitTableDeleted(tableId) {
   io.emit('table:deleted', { _id: String(tableId) });
 }
 
+async function emitMessageEvent(message) {
+  if (!message) return;
+  const payload = messagePayload(message);
+  try {
+    await pub.publish(MESSAGE_CHANNEL, JSON.stringify(payload));
+  } catch (error) {
+    console.error('Redis message publish error:', error.message);
+    deliverMessage(payload);
+  }
+}
+
 module.exports = {
   initSocket,
   emitOrderEvent,
   emitTableEvent,
   emitTableDeleted,
+  emitMessageEvent,
 };

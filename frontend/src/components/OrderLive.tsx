@@ -4,6 +4,7 @@ import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { applyLiveTable, loadCatalog, removeLiveTable } from '../store/slices/catalogSlice'
 import { applyLiveOrder } from '../store/slices/ordersSlice'
 import { pushGuestOrderNote } from '../lib/guestNotes'
+import { canAccess } from '../lib/roles'
 import type { DiningTable, Order } from '../types'
 
 export function OrderLive() {
@@ -34,6 +35,7 @@ export function OrderLive() {
 
     const join = () => {
       if (staff?.token) socket.emit('join:staff')
+      if (staff?.token && canAccess(staff.role, 'messages')) socket.emit('join:house')
       if (customer?._id) socket.emit('join:customer', customer._id)
       if (lastPlaced?._id) socket.emit('join:order', lastPlaced._id)
     }
@@ -48,7 +50,7 @@ export function OrderLive() {
       socket.off('table:deleted', onTableDeleted)
       socket.off('connect', join)
     }
-  }, [dispatch, staff?.token, customer?._id, lastPlaced?._id])
+  }, [dispatch, staff?.token, staff?.role, customer?._id, lastPlaced?._id])
 
   return null
 }

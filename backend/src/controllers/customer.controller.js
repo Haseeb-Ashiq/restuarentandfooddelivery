@@ -3,6 +3,7 @@ const customerMessageModels = require("../models/customerMessage.models");
 const userModels = require("../models/user.models");
 const bcrypt = require('bcryptjs');
 const { JwtSign } = require("../utils/util");
+const { emitMessageEvent } = require("../utils/socket");
 
 async function houseStaff(req, res) {
     const staff = await userModels.findById(req._user?._id).select('name role').exec();
@@ -147,6 +148,7 @@ const addCustomerMessage = async (req, res) => {
             body,
             from: 'guest',
         })
+        await emitMessageEvent(message);
         return res.status(201).json({ data: { message } })
     } catch (error) {
         return res.status(500).json({ message: error.message })
@@ -227,6 +229,7 @@ const replyStaffCustomerMessage = async (req, res) => {
             staffName: staff.name,
             staffRole: staff.role,
         })
+        await emitMessageEvent(message);
         return res.status(201).json({ data: { message } })
     } catch (error) {
         return res.status(500).json({ message: error.message })

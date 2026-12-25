@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { fetchCustomer, fetchGuestMessages, sendGuestMessage, updateCustomer } from '../api/auth'
+import { socket } from '../lib/socket'
 import { errorMessage } from '../api/client'
 import { Field } from '../components/Layout'
 import { BusyOverlay, ButtonBusy, PageSpinner } from '../components/Spinner'
@@ -253,8 +254,8 @@ export function GuestMessagesPage() {
   useEffect(() => {
     let cancelled = false
     setLoading(true)
-    const load = (quiet = false) => {
-      if (!quiet) setLoading(true)
+    const load = () => {
+      setLoading(true)
       void fetchGuestMessages()
         .then((list) => {
           if (!cancelled) setMessages(list)
@@ -267,10 +268,14 @@ export function GuestMessagesPage() {
         })
     }
     load()
-    const timer = window.setInterval(() => load(true), 4000)
+    const onMessage = (message: GuestMessage) => {
+      if (!message?._id) return
+      setMessages((current) => (current.some((item) => item._id === message._id) ? current : [...current, message]))
+    }
+    socket.on('message:created', onMessage)
     return () => {
       cancelled = true
-      window.clearInterval(timer)
+      socket.off('message:created', onMessage)
     }
   }, [])
 
@@ -280,7 +285,7 @@ export function GuestMessagesPage() {
     setError(null)
     try {
       const message = await sendGuestMessage(body)
-      setMessages((current) => [...current, message])
+      setMessages((current) => (current.some((item) => item._id === message._id) ? current : [...current, message]))
       setBody('')
     } catch (reason) {
       setError(errorMessage(reason))
