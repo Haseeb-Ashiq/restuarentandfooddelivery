@@ -1,5 +1,6 @@
 const tableModels = require("../models/table.models");
 const { generateSecureToken } = require("../utils/util");
+const { emitTableEvent, emitTableDeleted } = require("../utils/socket");
 /**
  * @function isTableExist to find already existed table
  * @param {*} params 
@@ -68,6 +69,7 @@ const updateTable = async (req, res) => {
         const id = req.params.id;
         if (!isTableExist({ _id: id })) throw new Error("Menu not found.")
         const updatedTable = await tableModels.findByIdAndUpdate(id, { ...req.body }, { new: true }).exec();
+        emitTableEvent(updatedTable);
         return res.status(200).json({ data: { updatedTable } })
     } catch (error) {
         return res.status(500).json(error.message)
@@ -78,6 +80,7 @@ const updateTable = async (req, res) => {
 const deleteTable = async (req, res) => {
     try {
         await tableModels.findByIdAndDelete(req.params.id).exec();
+        emitTableDeleted(req.params.id);
         return res.status(201).json({ msg: 'table deleted.' })
     } catch (error) {
         return res.status(500).json(error.message)

@@ -48,4 +48,25 @@ function emitTableEvent(table) {
   io.emit('table:updated', payload);
 }
 
-module.exports = { initSocket, emitOrderEvent, emitTableEvent };
+function emitTableDeleted(tableId) {
+  if (!io || !tableId) return;
+  io.emit('table:deleted', { _id: String(tableId) });
+}
+
+// function emitCatalogEvent(resource, action, item) {
+//   if (!io) return;
+//   const payload = {
+//     resource,
+//     action,
+//     item: item && typeof item.toObject === 'function' ? item.toObject() : item,
+//   };
+//   io.emit('catalog:updated', payload);
+// }
+
+module.exports = {
+  initSocket,
+  emitOrderEvent,
+  emitTableEvent,
+  emitTableDeleted,
+  // emitCatalogEvent,
+};

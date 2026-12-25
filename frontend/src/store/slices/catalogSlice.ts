@@ -166,6 +166,12 @@ const catalogSlice = createSlice({
       if (index >= 0) state.tables[index] = { ...state.tables[index], ...incoming }
       else state.tables = [incoming, ...state.tables]
     },
+    applyLiveTables(state, action: PayloadAction<DiningTable[]>) {
+      state.tables = action.payload
+    },
+    removeLiveTable(state, action: PayloadAction<string>) {
+      state.tables = state.tables.filter((table) => table._id !== action.payload)
+    },
   },
   extraReducers: (builder) => {
     builder

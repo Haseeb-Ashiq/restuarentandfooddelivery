@@ -25,7 +25,6 @@ const addCatagory = async (req, res) => {
             image: { name: file.originalname, url: `localhost:5000/public/${file.filename}` },
             isActive: true
         })
-        emitCatalogEvent('category', 'created', catagory);
         return res.status(201).json({ data: { catagory } })
     } catch (error) {
         return res.status(500).json(error.message)

@@ -96,6 +96,10 @@ const ordersSlice = createSlice({
         state.lastPlaced = { ...state.lastPlaced, ...incoming }
       }
     },
+    removeLiveOrder(state, action: PayloadAction<string>) {
+      state.orders = state.orders.filter((order) => order._id !== action.payload)
+      if (state.lastPlaced?._id === action.payload) state.lastPlaced = null
+    },
   },
   extraReducers: (builder) => {
     builder
