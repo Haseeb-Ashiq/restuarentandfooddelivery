@@ -1,5 +1,5 @@
 import { api } from './client'
-import type { Customer, GuestMessage, StaffUser } from '../types'
+import type { Customer, GuestMessage, GuestMessageThread, StaffUser } from '../types'
 
 function withoutSecrets<T extends { password?: string }>(user: T) {
   const copy = { ...user }
@@ -113,6 +113,21 @@ export async function fetchGuestMessages() {
 
 export async function sendGuestMessage(body: string) {
   const { data } = await api.post('/api/v1/customer/messages', { body })
+  return data.data.message as GuestMessage
+}
+
+export async function fetchStaffMessageThreads() {
+  const { data } = await api.get('/api/v1/customer/staff-messages')
+  return (data.data.threads ?? []) as GuestMessageThread[]
+}
+
+export async function fetchStaffCustomerMessages(customerId: string) {
+  const { data } = await api.get(`/api/v1/customer/staff-messages/${customerId}`)
+  return data.data as { customer: Customer; messages: GuestMessage[] }
+}
+
+export async function replyStaffCustomerMessage(customerId: string, body: string) {
+  const { data } = await api.post(`/api/v1/customer/staff-messages/${customerId}`, { body })
   return data.data.message as GuestMessage
 }
 

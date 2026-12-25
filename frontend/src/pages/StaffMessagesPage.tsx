@@ -1,0 +1,196 @@
+import { useEffect, useState } from 'react'
+import type { FormEvent } from 'react'
+import { fetchStaffCustomerMessages, fetchStaffMessageThreads, replyStaffCustomerMessage } from '../api/auth'
+import { errorMessage } from '../api/client'
+import { Field } from '../components/Layout'
+import { BusyOverlay, ButtonBusy, PageSpinner } from '../components/Spinner'
+import { mediaUrl, when } from '../lib/format'
+import { useAppSelector } from '../store/hooks'
+import type { Customer, GuestMessage, GuestMessageThread } from '../types'
+import { alert, btn, empty, kicker, muted, panel, split, stack, title } from '../ui'
+
+function GuestFace({ name, url }: { name?: string; url?: string }) {
+  const photo = mediaUrl(url)
+  if (!photo) {
+    return (
+      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-linear-to-br from-[#efe2d0] to-[#d7c3a6] font-serif">
+        {(name || 'G').slice(0, 1)}
+      </span>
+    )
+  }
+  return <img className="size-10 shrink-0 rounded-full object-cover" src={photo} alt="" />
+}
+
+export function StaffMessagesPage() {
+  const staff = useAppSelector((state) => state.auth.staff)
+  const canReply = staff?.role === 'admin' || staff?.role === 'manager'
+  const [threads, setThreads] = useState<GuestMessageThread[]>([])
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [guest, setGuest] = useState<Customer | null>(null)
+  const [messages, setMessages] = useState<GuestMessage[]>([])
+  const [body, setBody] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [threadLoading, setThreadLoading] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  async function loadThreads(keepSelection = true) {
+    const list = await fetchStaffMessageThreads()
+    setThreads(list)
+    if (!keepSelection) return list
+    setSelectedId((current) => current ?? list[0]?.customerId ?? null)
+    return list
+  }
+
+  useEffect(() => {
+    let cancelled = false
+    setLoading(true)
+    void loadThreads()
+      .catch((reason: unknown) => {
+        if (!cancelled) setError(errorMessage(reason))
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+    const timer = window.setInterval(() => {
+      void loadThreads().catch(() => undefined)
+    }, 5000)
+    return () => {
+      cancelled = true
+      window.clearInterval(timer)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!selectedId) {
+      setGuest(null)
+      setMessages([])
+      return
+    }
+    let cancelled = false
+    setThreadLoading(true)
+    setError(null)
+    void fetchStaffCustomerMessages(selectedId)
+      .then((profile) => {
+        if (cancelled) return
+        setGuest(profile.customer)
+        setMessages(profile.messages)
+      })
+      .catch((reason: unknown) => {
+        if (!cancelled) setError(errorMessage(reason))
+      })
+      .finally(() => {
+        if (!cancelled) setThreadLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [selectedId])
+
+  async function onSubmit(event: FormEvent) {
+    event.preventDefault()
+    if (!selectedId || !canReply) return
+    setSaving(true)
+    setError(null)
+    try {
+      const message = await replyStaffCustomerMessage(selectedId, body)
+      setMessages((current) => [...current, message])
+      setBody('')
+      await loadThreads()
+    } catch (reason) {
+      setError(errorMessage(reason))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className={stack}>
+      <div>
+        <p className={kicker}>House</p>
+        <h2 className={title}>Message</h2>
+        <p className={`${muted} mt-1`}>Read guest notes and reply. Only admin and manager can send a reply.</p>
+      </div>
+      {error && <p className={alert}>{error}</p>}
+      {loading ? (
+        <PageSpinner label="Loading messages…" />
+      ) : threads.length === 0 ? (
+        <p className={empty}>No guest messages yet.</p>
+      ) : (
+        <div className={split}>
+          <div className={stack}>
+            {threads.map((thread) => (
+              <button
+                type="button"
+                key={thread.customerId}
+                className={`${panel} flex w-full items-start gap-3 text-left ${
+                  selectedId === thread.customerId ? 'border-ink' : ''
+                }`}
+                onClick={() => setSelectedId(thread.customerId)}
+              >
+                <GuestFace name={thread.name} url={thread.image?.url} />
+                <span className="min-w-0 flex-1">
+                  <strong>{thread.name || 'Guest'}</strong>
+                  <span className={`${muted} mt-1 block truncate`}>{thread.lastMessage}</span>
+                  <span className={`${muted} mt-1 block text-sm`}>{when(thread.lastAt)}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+          <section className={`${panel} ${stack}`}>
+            {threadLoading ? (
+              <PageSpinner label="Opening thread…" />
+            ) : !guest ? (
+              <p className={empty}>Choose a guest to read the thread.</p>
+            ) : (
+              <>
+                <div className="flex items-center gap-3">
+                  <GuestFace name={guest.name} url={guest.image?.url} />
+                  <div>
+                    <strong>{guest.name}</strong>
+                    <p className={muted}>{guest.email || guest.phone}</p>
+                  </div>
+                </div>
+                <div className={stack}>
+                  {messages.map((message) => (
+                    <article
+                      className={`${panel} ${message.from === 'house' ? 'ml-auto max-w-xl' : 'max-w-xl'}`}
+                      key={message._id}
+                    >
+                      <p className={muted}>
+                        {message.from === 'guest'
+                          ? guest.name
+                          : `${message.staffName || 'Rue & Ember'}${message.staffRole ? ` · ${message.staffRole}` : ''}`}
+                        {' · '}
+                        {when(message.createdAt)}
+                      </p>
+                      <p className="mt-1">{message.body}</p>
+                    </article>
+                  ))}
+                </div>
+                {canReply ? (
+                  <form className={stack} onSubmit={onSubmit}>
+                    <Field label="Reply">
+                      <textarea
+                        value={body}
+                        onChange={(event) => setBody(event.target.value)}
+                        required
+                        placeholder="Write a reply to this guest."
+                      />
+                    </Field>
+                    <button className={`${btn} w-fit`} disabled={saving}>
+                      <ButtonBusy busy={saving} idle="Send reply" busyLabel="Sending…" />
+                    </button>
+                  </form>
+                ) : (
+                  <p className={muted}>Only admin and manager can reply.</p>
+                )}
+              </>
+            )}
+          </section>
+        </div>
+      )}
+      <BusyOverlay show={saving} label="Sending reply…" />
+    </div>
+  )
+}

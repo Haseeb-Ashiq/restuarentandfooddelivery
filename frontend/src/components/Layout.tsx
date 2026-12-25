@@ -159,6 +159,13 @@ function StaffNavIcon({ area }: { area: StaffArea }) {
       </svg>
     )
   }
+  if (area === 'messages') {
+    return (
+      <svg {...common}>
+        <path d="M5 6h14v10H8l-3 3V6Z" />
+      </svg>
+    )
+  }
   return (
     <svg {...common}>
       <path d="M5 19V9M10 19V5M15 19v-7M20 19V8" />
@@ -183,6 +190,7 @@ export function StaffLayout() {
     ['/staff/orders', 'Orders', 'orders'],
     ['/staff/customers', 'Guests', 'guests'],
     ['/staff/team', 'Team', 'team'],
+    ['/staff/messages', 'Message', 'messages'],
     ['/staff/reports', 'Reports', 'reports'],
   ]
   const visible = links.filter(([, , area]) => canAccess(staff?.role, area))

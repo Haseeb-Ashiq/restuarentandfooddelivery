@@ -1,7 +1,17 @@
 const customerModels = require("../models/customer.models");
 const customerMessageModels = require("../models/customerMessage.models");
+const userModels = require("../models/user.models");
 const bcrypt = require('bcryptjs');
 const { JwtSign } = require("../utils/util");
+
+async function houseStaff(req, res) {
+    const staff = await userModels.findById(req._user?._id).select('name role').exec();
+    if (!staff || (staff.role !== 'admin' && staff.role !== 'manager')) {
+        res.status(403).json({ message: 'Only admin and manager can use guest messages.' });
+        return null;
+    }
+    return staff;
+}
 const isUserExist=async (params)=>{
     try {
         return await customerModels.findOne(params).exec()
@@ -143,4 +153,84 @@ const addCustomerMessage = async (req, res) => {
     }
 }
 
-module.exports = { register, getCustomers, getCustomer, updateCustomer, deleteCustomer, login, getCustomerMessages, addCustomerMessage }
+const getStaffMessageThreads = async (req, res) => {
+    try {
+        const staff = await houseStaff(req, res);
+        if (!staff) return;
+        const threads = await customerMessageModels.aggregate([
+            { $sort: { createdAt: 1 } },
+            {
+                $group: {
+                    _id: '$customer',
+                    lastMessage: { $last: '$body' },
+                    lastFrom: { $last: '$from' },
+                    lastAt: { $last: '$createdAt' },
+                    count: { $sum: 1 },
+                },
+            },
+            { $sort: { lastAt: -1 } },
+            {
+                $lookup: {
+                    from: 'customers',
+                    localField: '_id',
+                    foreignField: '_id',
+                    as: 'guest',
+                },
+            },
+            { $unwind: { path: '$guest', preserveNullAndEmptyArrays: true } },
+            {
+                $project: {
+                    customerId: '$_id',
+                    lastMessage: 1,
+                    lastFrom: 1,
+                    lastAt: 1,
+                    count: 1,
+                    name: '$guest.name',
+                    email: '$guest.email',
+                    phone: '$guest.phone',
+                    image: '$guest.image',
+                },
+            },
+        ]);
+        return res.status(200).json({ data: { threads } })
+    } catch (error) {
+        return res.status(500).json({ message: error.message })
+    }
+}
+
+const getStaffCustomerMessages = async (req, res) => {
+    try {
+        const staff = await houseStaff(req, res);
+        if (!staff) return;
+        const customer = await customerModels.findById(req.params.customerId).select('-password -token').exec();
+        if (!customer) return res.status(404).json({ message: 'Guest not found.' })
+        const messages = await customerMessageModels.find({ customer: customer._id }).sort({ createdAt: 1 }).exec();
+        return res.status(200).json({ data: { customer, messages } })
+    } catch (error) {
+        return res.status(500).json({ message: error.message })
+    }
+}
+
+const replyStaffCustomerMessage = async (req, res) => {
+    try {
+        const staff = await houseStaff(req, res);
+        if (!staff) return;
+        const body = typeof req.body.body === 'string' ? req.body.body.trim() : '';
+        if (!body) return res.status(400).json({ message: 'Write a reply before sending.' })
+        const customer = await customerModels.findById(req.params.customerId).select('_id').exec();
+        if (!customer) return res.status(404).json({ message: 'Guest not found.' })
+        const message = await customerMessageModels.create({
+            customer: customer._id,
+            body,
+            from: 'house',
+            staff: staff._id,
+            staffName: staff.name,
+            staffRole: staff.role,
+        })
+        return res.status(201).json({ data: { message } })
+    } catch (error) {
+        return res.status(500).json({ message: error.message })
+    }
+}
+
+module.exports = { register, getCustomers, getCustomer, updateCustomer, deleteCustomer, login, getCustomerMessages, addCustomerMessage, getStaffMessageThreads, getStaffCustomerMessages, replyStaffCustomerMessage }

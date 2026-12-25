@@ -253,18 +253,24 @@ export function GuestMessagesPage() {
   useEffect(() => {
     let cancelled = false
     setLoading(true)
-    void fetchGuestMessages()
-      .then((list) => {
-        if (!cancelled) setMessages(list)
-      })
-      .catch((reason: unknown) => {
-        if (!cancelled) setError(errorMessage(reason))
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false)
-      })
+    const load = (quiet = false) => {
+      if (!quiet) setLoading(true)
+      void fetchGuestMessages()
+        .then((list) => {
+          if (!cancelled) setMessages(list)
+        })
+        .catch((reason: unknown) => {
+          if (!cancelled) setError(errorMessage(reason))
+        })
+        .finally(() => {
+          if (!cancelled) setLoading(false)
+        })
+    }
+    load()
+    const timer = window.setInterval(() => load(true), 4000)
     return () => {
       cancelled = true
+      window.clearInterval(timer)
     }
   }, [])
 
@@ -288,7 +294,7 @@ export function GuestMessagesPage() {
       <div>
         <p className={kicker}>House</p>
         <h2 className={title}>Message</h2>
-        <p className={`${muted} mt-1`}>Send a note to the restaurant. The house can read it with your guest profile.</p>
+        <p className={`${muted} mt-1`}>Send a note to the restaurant. Admin and manager can reply here.</p>
       </div>
       {error && <p className={alert}>{error}</p>}
       {loading ? (
@@ -299,7 +305,13 @@ export function GuestMessagesPage() {
         <div className={stack}>
           {messages.map((message) => (
             <article className={`${panel} ${message.from === 'guest' ? 'ml-auto max-w-xl' : 'max-w-xl'}`} key={message._id}>
-              <p className={muted}>{message.from === 'guest' ? 'You' : 'Rue & Ember'} · {when(message.createdAt)}</p>
+              <p className={muted}>
+                {message.from === 'guest'
+                  ? 'You'
+                  : `${message.staffName || 'Rue & Ember'}${message.staffRole ? ` · ${message.staffRole}` : ''}`}
+                {' · '}
+                {when(message.createdAt)}
+              </p>
               <p className="mt-1">{message.body}</p>
             </article>
           ))}

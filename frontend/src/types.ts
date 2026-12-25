@@ -43,7 +43,22 @@ export interface GuestMessage {
   customer: string
   body: string
   from: 'guest' | 'house'
+  staff?: string
+  staffName?: string
+  staffRole?: string
   createdAt?: string
+}
+
+export interface GuestMessageThread {
+  customerId: string
+  name?: string
+  email?: string
+  phone?: string
+  image?: { name?: string; url?: string }
+  lastMessage?: string
+  lastFrom?: 'guest' | 'house'
+  lastAt?: string
+  count?: number
 }
 
 export interface GuestNotification {
