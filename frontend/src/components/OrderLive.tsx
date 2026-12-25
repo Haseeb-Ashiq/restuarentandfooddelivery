@@ -4,8 +4,9 @@ import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { applyLiveTable, loadCatalog, removeLiveTable } from '../store/slices/catalogSlice'
 import { applyLiveOrder } from '../store/slices/ordersSlice'
 import { pushGuestOrderNote } from '../lib/guestNotes'
+import { playMessageTone, unlockMessageTone } from '../lib/messageTone'
 import { canAccess } from '../lib/roles'
-import type { DiningTable, Order } from '../types'
+import type { DiningTable, GuestMessage, Order } from '../types'
 
 export function OrderLive() {
   const dispatch = useAppDispatch()
@@ -28,10 +29,19 @@ export function OrderLive() {
       if (table?._id) dispatch(removeLiveTable(table._id))
     }
 
+    const onMessage = (message: GuestMessage) => {
+      if (!message?._id) return
+      const customerId = typeof message.customer === 'string' ? message.customer : String(message.customer)
+      const guestReceived = Boolean(customer?._id && customer._id === customerId && message.from === 'house')
+      const houseReceived = Boolean(staff?.token && canAccess(staff.role, 'messages') && message.from === 'guest')
+      if (guestReceived || houseReceived) playMessageTone()
+    }
+
     socket.on('order:created', onOrder)
     socket.on('order:status', onOrder)
     socket.on('table:updated', onTable)
     socket.on('table:deleted', onTableDeleted)
+    socket.on('message:created', onMessage)
 
     const join = () => {
       if (staff?.token) socket.emit('join:staff')
@@ -43,12 +53,19 @@ export function OrderLive() {
     if (socket.connected) join()
     socket.on('connect', join)
 
+    const unlock = () => unlockMessageTone()
+    window.addEventListener('pointerdown', unlock)
+    window.addEventListener('keydown', unlock)
+
     return () => {
       socket.off('order:created', onOrder)
       socket.off('order:status', onOrder)
       socket.off('table:updated', onTable)
       socket.off('table:deleted', onTableDeleted)
+      socket.off('message:created', onMessage)
       socket.off('connect', join)
+      window.removeEventListener('pointerdown', unlock)
+      window.removeEventListener('keydown', unlock)
     }
   }, [dispatch, staff?.token, staff?.role, customer?._id, lastPlaced?._id])
 

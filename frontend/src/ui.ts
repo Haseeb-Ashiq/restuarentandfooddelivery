@@ -11,6 +11,19 @@ export const btnSmall = 'px-3 py-1.5 text-sm'
 export const btnDanger =
   'inline-flex cursor-pointer items-center justify-center gap-2 rounded-full border border-red-200 bg-transparent px-3 py-1.5 text-sm text-danger disabled:cursor-wait disabled:opacity-60'
 export const panel = 'rounded-2xl border border-line bg-paper p-4 shadow-[0_18px_50px_rgba(28,20,16,0.06)]'
+export const chatBox =
+  'flex max-h-[min(32rem,62vh)] min-h-72 flex-col overflow-hidden rounded-2xl border border-line bg-paper shadow-[0_18px_50px_rgba(28,20,16,0.06)]'
+export const chatScroll = 'min-h-0 flex-1 overflow-y-auto bg-[#f7f1e8] p-4'
+
+export function chatBubble(mine: boolean) {
+  return mine
+    ? 'ml-auto max-w-[min(28rem,85%)] rounded-2xl rounded-br-md bg-ember px-3.5 py-2.5 text-white shadow-[0_8px_20px_rgba(196,81,44,0.18)]'
+    : 'mr-auto max-w-[min(28rem,85%)] rounded-2xl rounded-bl-md border border-line bg-paper px-3.5 py-2.5 text-ink shadow-[0_8px_20px_rgba(28,20,16,0.05)]'
+}
+
+export function chatMeta(mine: boolean) {
+  return mine ? 'text-xs text-white/80' : 'text-xs text-bark'
+}
 export const stack = 'grid gap-3'
 export const split = 'grid items-start gap-4 lg:grid-cols-[1.4fr_0.8fr]'
 export const splitEven = 'grid items-start gap-4 md:grid-cols-2'

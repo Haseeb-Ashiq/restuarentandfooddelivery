@@ -22,8 +22,8 @@ function messagePayload(message) {
 function deliverMessage(payload) {
   if (!io || !payload) return;
   const customerId = payload.customer?._id || payload.customer;
-  if (customerId) io.to(`customer:${customerId}`).emit('message:created', payload);
-  io.to('house').emit('message:created', payload);
+  const rooms = customerId ? io.to(`customer:${customerId}`).to('house') : io.to('house');
+  rooms.emit('message:created', payload);
 }
 
 function initSocket(httpServer) {

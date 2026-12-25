@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { fetchStaffCustomerMessages, fetchStaffMessageThreads, replyStaffCustomerMessage } from '../api/auth'
 import { errorMessage } from '../api/client'
@@ -8,7 +8,7 @@ import { mediaUrl, when } from '../lib/format'
 import { socket } from '../lib/socket'
 import { useAppSelector } from '../store/hooks'
 import type { Customer, GuestMessage, GuestMessageThread } from '../types'
-import { alert, btn, empty, kicker, muted, panel, split, stack, title } from '../ui'
+import { alert, btn, chatBox, chatBubble, chatMeta, chatScroll, empty, kicker, muted, panel, stack, title } from '../ui'
 
 function GuestFace({ name, url }: { name?: string; url?: string }) {
   const photo = mediaUrl(url)
@@ -34,6 +34,12 @@ export function StaffMessagesPage() {
   const [threadLoading, setThreadLoading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const chatRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const node = chatRef.current
+    if (node) node.scrollTop = node.scrollHeight
+  }, [messages, threadLoading, selectedId])
 
   async function loadThreads(keepSelection = true) {
     const list = await fetchStaffMessageThreads()
@@ -145,8 +151,8 @@ export function StaffMessagesPage() {
       ) : threads.length === 0 ? (
         <p className={empty}>No guest messages yet.</p>
       ) : (
-        <div className={split}>
-          <div className={stack}>
+        <div className="grid items-start gap-4 lg:grid-cols-[minmax(16rem,0.75fr)_minmax(0,1.5fr)]">
+          <div className={`${stack} max-h-[min(32rem,62vh)] overflow-y-auto pr-1`}>
             {threads.map((thread) => (
               <button
                 type="button"
@@ -165,39 +171,45 @@ export function StaffMessagesPage() {
               </button>
             ))}
           </div>
-          <section className={`${panel} ${stack}`}>
+          <section className={chatBox}>
             {threadLoading ? (
-              <PageSpinner label="Opening thread…" />
+              <div className={chatScroll}>
+                <PageSpinner label="Opening thread…" />
+              </div>
             ) : !guest ? (
-              <p className={empty}>Choose a guest to read the thread.</p>
+              <div className={chatScroll}>
+                <p className={empty}>Choose a guest to read the thread.</p>
+              </div>
             ) : (
               <>
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-3 border-b border-line px-4 py-3">
                   <GuestFace name={guest.name} url={guest.image?.url} />
                   <div>
                     <strong>{guest.name}</strong>
                     <p className={muted}>{guest.email || guest.phone}</p>
                   </div>
                 </div>
-                <div className={stack}>
-                  {messages.map((message) => (
-                    <article
-                      className={`${panel} ${message.from === 'house' ? 'ml-auto max-w-xl' : 'max-w-xl'}`}
-                      key={message._id}
-                    >
-                      <p className={muted}>
-                        {message.from === 'guest'
-                          ? guest.name
-                          : `${message.staffName || 'Rue & Ember'}${message.staffRole ? ` · ${message.staffRole}` : ''}`}
-                        {' · '}
-                        {when(message.createdAt)}
-                      </p>
-                      <p className="mt-1">{message.body}</p>
-                    </article>
-                  ))}
+                <div className={chatScroll} ref={chatRef}>
+                  <div className={stack}>
+                    {messages.map((message) => {
+                      const mine = message.from === 'house'
+                      return (
+                        <article className={chatBubble(mine)} key={message._id}>
+                          <p className={chatMeta(mine)}>
+                            {mine
+                              ? `${message.staffName || 'You'}${message.staffRole ? ` · ${message.staffRole}` : ''}`
+                              : guest.name}
+                            {' · '}
+                            {when(message.createdAt)}
+                          </p>
+                          <p className="mt-1">{message.body}</p>
+                        </article>
+                      )
+                    })}
+                  </div>
                 </div>
                 {canReply ? (
-                  <form className={stack} onSubmit={onSubmit}>
+                  <form className={`${stack} border-t border-line p-4`} onSubmit={onSubmit}>
                     <Field label="Reply">
                       <textarea
                         value={body}
@@ -211,7 +223,7 @@ export function StaffMessagesPage() {
                     </button>
                   </form>
                 ) : (
-                  <p className={muted}>Only admin and manager can reply.</p>
+                  <p className={`${muted} border-t border-line p-4`}>Only admin and manager can reply.</p>
                 )}
               </>
             )}

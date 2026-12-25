@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { fetchCustomer, fetchGuestMessages, sendGuestMessage, updateCustomer } from '../api/auth'
@@ -14,7 +14,7 @@ import { setCustomer } from '../store/slices/authSlice'
 import { loadCatalog } from '../store/slices/catalogSlice'
 import { loadOrders } from '../store/slices/ordersSlice'
 import type { Customer, GuestMessage, GuestNotification } from '../types'
-import { alert, btn, empty, kicker, muted, ok, panel, pill, stack, stats, title } from '../ui'
+import { alert, btn, chatBox, chatBubble, chatMeta, chatScroll, empty, kicker, muted, ok, panel, pill, stack, stats, title } from '../ui'
 
 function GuestPhoto({ customer, className }: { customer: Customer; className: string }) {
   const photo = mediaUrl(customer.image?.url)
@@ -250,6 +250,12 @@ export function GuestMessagesPage() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const chatRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const node = chatRef.current
+    if (node) node.scrollTop = node.scrollHeight
+  }, [messages, loading])
 
   useEffect(() => {
     let cancelled = false
@@ -302,34 +308,41 @@ export function GuestMessagesPage() {
         <p className={`${muted} mt-1`}>Send a note to the restaurant. Admin and manager can reply here.</p>
       </div>
       {error && <p className={alert}>{error}</p>}
-      {loading ? (
-        <PageSpinner label="Loading messages…" />
-      ) : messages.length === 0 ? (
-        <p className={empty}>No messages yet. Write the first note below.</p>
-      ) : (
-        <div className={stack}>
-          {messages.map((message) => (
-            <article className={`${panel} ${message.from === 'guest' ? 'ml-auto max-w-xl' : 'max-w-xl'}`} key={message._id}>
-              <p className={muted}>
-                {message.from === 'guest'
-                  ? 'You'
-                  : `${message.staffName || 'Rue & Ember'}${message.staffRole ? ` · ${message.staffRole}` : ''}`}
-                {' · '}
-                {when(message.createdAt)}
-              </p>
-              <p className="mt-1">{message.body}</p>
-            </article>
-          ))}
+      <section className={`${chatBox} max-w-3xl`}>
+        <div className={chatScroll} ref={chatRef}>
+          {loading ? (
+            <PageSpinner label="Loading messages…" />
+          ) : messages.length === 0 ? (
+            <p className={empty}>No messages yet. Write the first note below.</p>
+          ) : (
+            <div className={stack}>
+              {messages.map((message) => {
+                const mine = message.from === 'guest'
+                return (
+                  <article className={chatBubble(mine)} key={message._id}>
+                    <p className={chatMeta(mine)}>
+                      {mine
+                        ? 'You'
+                        : `${message.staffName || 'Rue & Ember'}${message.staffRole ? ` · ${message.staffRole}` : ''}`}
+                      {' · '}
+                      {when(message.createdAt)}
+                    </p>
+                    <p className="mt-1">{message.body}</p>
+                  </article>
+                )
+              })}
+            </div>
+          )}
         </div>
-      )}
-      <form className={`${panel} ${stack} max-w-xl`} onSubmit={onSubmit}>
-        <Field label="New message">
-          <textarea value={body} onChange={(event) => setBody(event.target.value)} required placeholder="Ask about a ticket, allergy, or delivery." />
-        </Field>
-        <button className={`${btn} w-fit`} disabled={saving}>
-          <ButtonBusy busy={saving} idle="Send message" busyLabel="Sending…" />
-        </button>
-      </form>
+        <form className={`${stack} border-t border-line p-4`} onSubmit={onSubmit}>
+          <Field label="New message">
+            <textarea value={body} onChange={(event) => setBody(event.target.value)} required placeholder="Ask about a ticket, allergy, or delivery." />
+          </Field>
+          <button className={`${btn} w-fit`} disabled={saving}>
+            <ButtonBusy busy={saving} idle="Send message" busyLabel="Sending…" />
+          </button>
+        </form>
+      </section>
       <BusyOverlay show={saving} label="Sending message…" />
     </div>
   )
