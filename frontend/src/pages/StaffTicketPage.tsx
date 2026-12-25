@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { OrderItemPhoto } from '../components/OrderItems'
 import { BusyOverlay, ButtonBusy, PageSpinner, Spinner } from '../components/Spinner'
 import { categoryId, mediaUrl, money } from '../lib/format'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
@@ -199,7 +200,14 @@ export function StaffTicketPage() {
           ) : (
             lines.map((line) => (
               <div className="flex items-center justify-between gap-3" key={line.menuItem}>
-                <span>{line.quantity} × {line.name}</span>
+                <div className="flex min-w-0 items-center gap-3">
+                  <OrderItemPhoto
+                    name={line.name}
+                    image={menus.find((item) => item._id === line.menuItem)?.images?.[0]}
+                    className="size-12 rounded-xl"
+                  />
+                  <span>{line.quantity} × {line.name}</span>
+                </div>
                 <div className="flex items-center gap-2">
                   <span>{money(line.unitPrice * line.quantity)}</span>
                   <button

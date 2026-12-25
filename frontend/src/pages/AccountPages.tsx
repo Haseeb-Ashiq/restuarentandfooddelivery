@@ -4,10 +4,12 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { registerCustomer } from '../api/auth'
 import { errorMessage } from '../api/client'
 import { Field } from '../components/Layout'
+import { OrderItems } from '../components/OrderItems'
 import { ButtonBusy, PageSpinner } from '../components/Spinner'
 import { formatAddress, money, refName, when } from '../lib/format'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { clearAuthError, signInCustomer } from '../store/slices/authSlice'
+import { loadCatalog } from '../store/slices/catalogSlice'
 import { loadOrders } from '../store/slices/ordersSlice'
 import { alert, btn, empty, kicker, muted, narrow, ok, page, panel, pill, stack, title } from '../ui'
 
@@ -135,6 +137,7 @@ export function OrdersPage() {
   const { orders, status, error, lastPlaced } = useAppSelector((state) => state.orders)
 
   useEffect(() => {
+    void dispatch(loadCatalog())
     void dispatch(loadOrders({ page: 1, limit: 40 }))
   }, [dispatch])
 
@@ -169,7 +172,7 @@ export function OrdersPage() {
             <p className={muted}>{when(order.createdAt)} · {order.orderType} · {refName(order.table, 'No table')}</p>
             {order.deliveryAddress?.line1 && <p>{formatAddress(order.deliveryAddress)}</p>}
             {order.guestPhone && <p className={muted}>{order.guestName} · {order.guestPhone}</p>}
-            <p>{order.items.map((item) => `${item.quantity} ${item.name}`).join(', ')}</p>
+            <OrderItems items={order.items} />
             <div className="flex items-center justify-between gap-3">
               <strong>{money(order.subtotal)}</strong>
               <Link className="text-sm" to={`/orders/${order._id}`}>

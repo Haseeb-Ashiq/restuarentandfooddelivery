@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Field } from '../components/Layout'
+import { OrderItems } from '../components/OrderItems'
 import { AdminSalesPanel } from '../components/SalesCharts'
 import { BusyOverlay, ButtonBusy, PageSpinner, Spinner } from '../components/Spinner'
 import { money, refName, when } from '../lib/format'
@@ -136,7 +137,7 @@ export function DashboardPage() {
                 <tr key={order._id}>
                   <td>{when(order.createdAt)}</td>
                   <td>{order.orderType}</td>
-                  <td>{order.items.length}</td>
+                  <td><OrderItems items={order.items} /></td>
                   <td>{money(order.subtotal)}</td>
                   <td><span className={pill(order.status)}>{order.status}</span></td>
                 </tr>
@@ -359,7 +360,7 @@ export function StaffOrdersPage() {
       <div className={panel}>
         <table className={sheet}>
           <thead>
-            <tr><th>Number</th><th>When</th><th>Guest</th><th>Table</th><th>Type</th><th>Total</th><th>Status</th></tr>
+            <tr><th>Number</th><th>When</th><th>Guest</th><th>Table</th><th>Type</th><th>Total</th><th>Status</th><th></th></tr>
           </thead>
           <tbody>
             {visible.map((order) => (
@@ -393,6 +394,19 @@ export function StaffOrdersPage() {
                     </select>
                     {busyId === order._id && <Spinner size="sm" />}
                   </div>
+                </td>
+                <td>
+                  <Link
+                    to={`/staff/orders/${order._id}`}
+                    aria-label={`View order ${order.orderNumber}`}
+                    title="View order"
+                    className="grid size-9 cursor-pointer place-items-center rounded-full border border-line bg-transparent text-ink"
+                  >
+                    <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                      <path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" />
+                      <circle cx="12" cy="12" r="2.6" />
+                    </svg>
+                  </Link>
                 </td>
               </tr>
             ))}

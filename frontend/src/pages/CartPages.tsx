@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { money, mediaUrl } from '../lib/format'
 import { Field } from '../components/Layout'
+import { OrderItemPhoto } from '../components/OrderItems'
 import { BusyOverlay, ButtonBusy, Spinner } from '../components/Spinner'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { clearCart, removeFromCart, setNote, setQuantity } from '../store/slices/cartSlice'
@@ -220,7 +221,10 @@ export function CheckoutPage() {
         <aside className={`${panel} ${stack}`}>
           {items.map((item) => (
             <div className="flex items-center justify-between gap-3" key={item.menuItem}>
-              <span>{item.quantity} × {item.name}</span>
+              <div className="flex min-w-0 items-center gap-3">
+                <OrderItemPhoto name={item.name} image={item.image} className="size-12 rounded-xl" />
+                <span>{item.quantity} × {item.name}</span>
+              </div>
               <span>{money(item.unitPrice * item.quantity)}</span>
             </div>
           ))}

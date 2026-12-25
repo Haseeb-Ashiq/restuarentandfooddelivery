@@ -15,6 +15,7 @@ import {
   TablesPage,
 } from './pages/StaffPages'
 import { ReportsPage } from './pages/ReportsPage'
+import { StaffOrderDetailsPage } from './pages/StaffOrderDetailsPage'
 import { StaffTicketPage } from './pages/StaffTicketPage'
 import { TeamPage } from './pages/TeamPage'
 import { TeamProfilePage } from './pages/TeamProfilePage'
@@ -50,6 +51,7 @@ export default function App() {
         <Route path="menu" element={<RequireArea area="menu"><MenuAdminPage /></RequireArea>} />
         <Route path="tables" element={<RequireArea area="tables"><TablesPage /></RequireArea>} />
         <Route path="orders" element={<RequireArea area="orders"><StaffOrdersPage /></RequireArea>} />
+        <Route path="orders/:id" element={<RequireArea area="orders"><StaffOrderDetailsPage /></RequireArea>} />
         <Route path="customers" element={<RequireArea area="guests"><CustomersPage /></RequireArea>} />
         <Route path="team" element={<RequireArea area="team"><TeamPage /></RequireArea>} />
         <Route path="team/:id" element={<RequireArea area="team"><TeamProfilePage /></RequireArea>} />

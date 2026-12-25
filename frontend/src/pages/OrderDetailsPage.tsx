@@ -2,11 +2,13 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { fetchOrder } from '../api/restaurant'
 import { errorMessage } from '../api/client'
+import { OrderItems } from '../components/OrderItems'
 import { OrderTimeline } from '../components/OrderTimeline'
 import { PageSpinner } from '../components/Spinner'
 import { isActiveOrder, normalizeStatus } from '../lib/orderFlow'
 import { formatAddress, money, refName, when } from '../lib/format'
-import { useAppSelector } from '../store/hooks'
+import { useAppDispatch, useAppSelector } from '../store/hooks'
+import { loadCatalog } from '../store/slices/catalogSlice'
 import type { Order } from '../types'
 import { alert, btnGhost, btnSmall, empty, kicker, muted, page, panel, pill, stack, title } from '../ui'
 
@@ -16,11 +18,16 @@ function ownerId(order: Order) {
 
 export function OrderDetailsPage() {
   const { id } = useParams()
+  const dispatch = useAppDispatch()
   const customer = useAppSelector((state) => state.auth.customer)
   const live = useAppSelector((state) => state.orders.orders.find((order) => order._id === id) ?? state.orders.lastPlaced)
   const [order, setOrder] = useState<Order | null>(live && live._id === id ? live : null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(!order)
+
+  useEffect(() => {
+    void dispatch(loadCatalog())
+  }, [dispatch])
 
   useEffect(() => {
     if (!id) return
@@ -100,17 +107,7 @@ export function OrderDetailsPage() {
           )}
           <article className={`${panel} ${stack}`}>
             <h3 className="font-serif text-2xl font-medium">Items</h3>
-            {order.items.map((item, index) => (
-              <div className="flex items-start justify-between gap-3" key={`${item.menuItem}-${index}`}>
-                <div>
-                  <p>
-                    {item.quantity} × {item.name}
-                  </p>
-                  {item.specialInstructions && <p className={`${muted} text-sm`}>{item.specialInstructions}</p>}
-                </div>
-                <span>{money((item.subtotal ?? item.unitPrice * item.quantity) || 0)}</span>
-              </div>
-            ))}
+            <OrderItems items={order.items} detailed />
             <strong className="font-serif text-3xl font-medium">{money(order.subtotal)}</strong>
           </article>
         </div>
