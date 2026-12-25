@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Dialog, Field } from '../components/Layout'
+import { BusyOverlay, ButtonBusy, PageSpinner, Spinner } from '../components/Spinner'
 import { mediaUrl } from '../lib/format'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { clearPeopleError, createUser, loadUsers, removeUser, saveUser } from '../store/slices/peopleSlice'
@@ -21,12 +22,16 @@ function IconButton({
   label,
   active,
   danger,
+  busy,
+  disabled,
   onClick,
   children,
 }: {
   label: string
   active?: boolean
   danger?: boolean
+  busy?: boolean
+  disabled?: boolean
   onClick: () => void
   children: ReactNode
 }) {
@@ -35,8 +40,9 @@ function IconButton({
       type="button"
       aria-label={label}
       title={label}
+      disabled={disabled || busy}
       onClick={onClick}
-      className={`grid size-9 cursor-pointer place-items-center rounded-full border ${
+      className={`grid size-9 cursor-pointer place-items-center rounded-full border disabled:cursor-wait disabled:opacity-60 ${
         danger
           ? 'border-red-200 text-danger'
           : active
@@ -44,7 +50,7 @@ function IconButton({
             : 'border-line bg-transparent text-ink'
       }`}
     >
-      {children}
+      {busy ? <Spinner size="sm" /> : children}
     </button>
   )
 }
@@ -131,7 +137,9 @@ function TeamActions({
   onEdit: (user: StaffUser) => void
 }) {
   const dispatch = useAppDispatch()
+  const { saving, busyId } = useAppSelector((state) => state.people)
   const pending = user.isActive === false
+  const rowBusy = saving && busyId === user._id
 
   return (
     <div className="flex items-center gap-2">
@@ -144,7 +152,7 @@ function TeamActions({
         <ProfileIcon />
       </Link>
       {allowed && (
-        <IconButton label={`Edit ${user.name}`} onClick={() => onEdit(user)}>
+        <IconButton label={`Edit ${user.name}`} disabled={saving} onClick={() => onEdit(user)}>
           <PencilIcon />
         </IconButton>
       )}
@@ -152,13 +160,21 @@ function TeamActions({
         <IconButton
           label={pending ? `Activate ${user.name}` : `Deactivate ${user.name}`}
           active={!pending}
+          busy={rowBusy}
+          disabled={saving}
           onClick={() => dispatch(saveUser({ id: user._id, body: { isActive: pending } }))}
         >
           <CheckIcon off={pending} />
         </IconButton>
       )}
       {allowed && canDelete && (
-        <IconButton label={`Delete ${user.name}`} danger onClick={() => dispatch(removeUser(user._id))}>
+        <IconButton
+          label={`Delete ${user.name}`}
+          danger
+          busy={rowBusy}
+          disabled={saving}
+          onClick={() => dispatch(removeUser(user._id))}
+        >
           <TrashIcon />
         </IconButton>
       )}
@@ -171,7 +187,7 @@ const emptyForm = { name: '', email: '', password: '', phone: '', role: 'waiter'
 export function TeamPage() {
   const dispatch = useAppDispatch()
   const staff = useAppSelector((state) => state.auth.staff)
-  const { users, saving, error } = useAppSelector((state) => state.people)
+  const { users, saving, busyId, status, error } = useAppSelector((state) => state.people)
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState<StaffUser | null>(null)
   const [view, setView] = useState<ViewMode>(readViewMode)
@@ -255,7 +271,7 @@ export function TeamPage() {
             <CardsIcon />
           </IconButton>
           {allowed && (
-            <button className={btn} onClick={openAdd}>
+            <button className={btn} disabled={saving} onClick={openAdd}>
               Add Team
             </button>
           )}
@@ -270,7 +286,9 @@ export function TeamPage() {
           </button>
         </p>
       )}
-      {users.length === 0 ? (
+      {status === 'loading' && users.length === 0 ? (
+        <PageSpinner label="Loading team…" />
+      ) : users.length === 0 ? (
         <p className={empty}>No teammates yet. Add the first team member.</p>
       ) : view === 'list' ? (
         <div className={`${panel} overflow-x-auto`}>
@@ -298,7 +316,7 @@ export function TeamPage() {
                     <select
                       className="rounded-xl border border-line bg-white px-3 py-2"
                       value={user.role}
-                      disabled={!allowed || (staff?.role === 'manager' && user.role === 'admin')}
+                      disabled={!allowed || saving || (staff?.role === 'manager' && user.role === 'admin')}
                       onChange={(event) =>
                         dispatch(saveUser({ id: user._id, body: { role: event.target.value as StaffRole } }))
                       }
@@ -349,7 +367,7 @@ export function TeamPage() {
                 <select
                   className="rounded-xl border border-line bg-white px-3 py-2"
                   value={user.role}
-                  disabled={!allowed || (staff?.role === 'manager' && user.role === 'admin')}
+                  disabled={!allowed || saving || (staff?.role === 'manager' && user.role === 'admin')}
                   onChange={(event) =>
                     dispatch(saveUser({ id: user._id, body: { role: event.target.value as StaffRole } }))
                   }
@@ -428,10 +446,11 @@ export function TeamPage() {
             />
           </Field>
           <button className={`${btn} w-fit`} disabled={saving}>
-            {saving ? 'Saving…' : editing ? 'Save changes' : 'Add Team'}
+            <ButtonBusy busy={saving} idle={editing ? 'Save changes' : 'Add Team'} busyLabel="Saving…" />
           </button>
         </form>
       </Dialog>
+      <BusyOverlay show={saving} label={busyId ? 'Updating…' : 'Saving…'} />
     </div>
   )
 }

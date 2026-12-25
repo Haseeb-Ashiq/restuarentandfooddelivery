@@ -23,6 +23,7 @@ interface CatalogState {
   tables: DiningTable[]
   status: 'idle' | 'loading'
   saving: boolean
+  busyId: string | null
   error: string | null
 }
 
@@ -32,7 +33,19 @@ const initialState: CatalogState = {
   tables: [],
   status: 'idle',
   saving: false,
+  busyId: null,
   error: null,
+}
+
+function markBusy(state: CatalogState, id?: string) {
+  state.saving = true
+  state.busyId = id ?? null
+  state.error = null
+}
+
+function clearBusy(state: CatalogState) {
+  state.saving = false
+  state.busyId = null
 }
 
 export const loadCatalog = createAsyncThunk('catalog/load', async (_, { rejectWithValue }) => {
@@ -190,89 +203,104 @@ const catalogSlice = createSlice({
         state.error = String(action.payload ?? 'Could not load the menu')
       })
       .addCase(createCategory.pending, (state) => {
-        state.saving = true
-        state.error = null
+        markBusy(state)
       })
       .addCase(createCategory.fulfilled, (state, action) => {
-        state.saving = false
+        clearBusy(state)
         state.categories.unshift(action.payload)
       })
       .addCase(createCategory.rejected, (state, action) => {
-        state.saving = false
+        clearBusy(state)
         state.error = String(action.payload)
       })
-      .addCase(saveCategory.pending, (state) => {
-        state.saving = true
-        state.error = null
+      .addCase(saveCategory.pending, (state, action) => {
+        markBusy(state, action.meta.arg.id)
       })
       .addCase(saveCategory.fulfilled, (state, action) => {
-        state.saving = false
+        clearBusy(state)
         state.categories = state.categories.map((item) =>
           item._id === action.payload._id ? action.payload : item,
         )
       })
       .addCase(saveCategory.rejected, (state, action) => {
-        state.saving = false
+        clearBusy(state)
         state.error = String(action.payload)
       })
+      .addCase(removeCategory.pending, (state, action) => {
+        markBusy(state, action.meta.arg)
+      })
       .addCase(removeCategory.fulfilled, (state, action) => {
+        clearBusy(state)
         state.categories = state.categories.filter((item) => item._id !== action.payload)
       })
       .addCase(removeCategory.rejected, (state, action) => {
+        clearBusy(state)
         state.error = String(action.payload)
       })
       .addCase(createMenu.pending, (state) => {
-        state.saving = true
-        state.error = null
+        markBusy(state)
       })
       .addCase(createMenu.fulfilled, (state, action) => {
-        state.saving = false
+        clearBusy(state)
         state.menus.unshift(action.payload)
       })
       .addCase(createMenu.rejected, (state, action) => {
-        state.saving = false
+        clearBusy(state)
         state.error = String(action.payload)
       })
-      .addCase(saveMenu.pending, (state) => {
-        state.saving = true
-        state.error = null
+      .addCase(saveMenu.pending, (state, action) => {
+        markBusy(state, action.meta.arg.id)
       })
       .addCase(saveMenu.fulfilled, (state, action) => {
-        state.saving = false
+        clearBusy(state)
         state.menus = state.menus.map((item) => (item._id === action.payload._id ? action.payload : item))
       })
       .addCase(saveMenu.rejected, (state, action) => {
-        state.saving = false
+        clearBusy(state)
         state.error = String(action.payload)
       })
+      .addCase(removeMenu.pending, (state, action) => {
+        markBusy(state, action.meta.arg)
+      })
       .addCase(removeMenu.fulfilled, (state, action) => {
+        clearBusy(state)
         state.menus = state.menus.filter((item) => item._id !== action.payload)
       })
       .addCase(removeMenu.rejected, (state, action) => {
+        clearBusy(state)
         state.error = String(action.payload)
       })
       .addCase(createTable.pending, (state) => {
-        state.saving = true
-        state.error = null
+        markBusy(state)
       })
       .addCase(createTable.fulfilled, (state, action) => {
-        state.saving = false
+        clearBusy(state)
         state.tables.unshift(action.payload)
       })
       .addCase(createTable.rejected, (state, action) => {
-        state.saving = false
+        clearBusy(state)
         state.error = String(action.payload)
       })
+      .addCase(saveTable.pending, (state, action) => {
+        markBusy(state, action.meta.arg.id)
+      })
       .addCase(saveTable.fulfilled, (state, action) => {
+        clearBusy(state)
         state.tables = state.tables.map((item) => (item._id === action.payload._id ? action.payload : item))
       })
       .addCase(saveTable.rejected, (state, action) => {
+        clearBusy(state)
         state.error = String(action.payload)
       })
+      .addCase(removeTable.pending, (state, action) => {
+        markBusy(state, action.meta.arg)
+      })
       .addCase(removeTable.fulfilled, (state, action) => {
+        clearBusy(state)
         state.tables = state.tables.filter((item) => item._id !== action.payload)
       })
       .addCase(removeTable.rejected, (state, action) => {
+        clearBusy(state)
         state.error = String(action.payload)
       })
   },

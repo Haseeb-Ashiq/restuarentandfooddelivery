@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { BusyOverlay, ButtonBusy, PageSpinner, Spinner } from '../components/Spinner'
 import { categoryId, mediaUrl, money } from '../lib/format'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { loadCatalog } from '../store/slices/catalogSlice'
@@ -19,7 +20,7 @@ interface DraftLine {
 export function StaffTicketPage() {
   const dispatch = useAppDispatch()
   const navigate = useNavigate()
-  const { menus, categories, tables } = useAppSelector((state) => state.catalog)
+  const { menus, categories, tables, status: catalogStatus } = useAppSelector((state) => state.catalog)
   const customers = useAppSelector((state) => state.people.customers)
   const { placing, error } = useAppSelector((state) => state.orders)
   const [lines, setLines] = useState<DraftLine[]>([])
@@ -138,7 +139,9 @@ export function StaffTicketPage() {
               placeholder="Search dishes"
             />
           </div>
-          {visible.length === 0 ? (
+          {catalogStatus === 'loading' && menus.length === 0 ? (
+            <PageSpinner label="Loading dishes…" />
+          ) : visible.length === 0 ? (
             <p className={empty}>No dishes match that.</p>
           ) : (
             <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
@@ -231,6 +234,12 @@ export function StaffTicketPage() {
                     </option>
                   ))}
               </select>
+              {catalogStatus === 'loading' && tables.length === 0 && (
+                <p className={`${muted} flex items-center gap-2`}>
+                  <Spinner size="sm" />
+                  Loading tables…
+                </p>
+              )}
               {tables.length > 0 && tables.every((item) => item.status !== 'available') && (
                 <p className={muted}>Every table is booked right now.</p>
               )}
@@ -273,10 +282,11 @@ export function StaffTicketPage() {
           <strong className="font-serif text-3xl font-medium">{money(total)}</strong>
           {error && <p className={alert}>{error}</p>}
           <button className={btn} disabled={placing || lines.length === 0}>
-            {placing ? 'Sending…' : 'Send to the kitchen'}
+            <ButtonBusy busy={placing} idle="Send to the kitchen" busyLabel="Sending…" />
           </button>
         </aside>
       </form>
+      <BusyOverlay show={placing} label="Sending to the kitchen…" />
     </div>
   )
 }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { fetchSalesStats } from '../api/restaurant'
 import { errorMessage } from '../api/client'
+import { PageSpinner } from './Spinner'
 import { money } from '../lib/format'
 import type { OrderStatus, OrderType, SalesPoint, SalesStats } from '../types'
 import { alert, empty, muted, panel, stack } from '../ui'
@@ -259,7 +260,7 @@ export function AdminSalesPanel({ refreshKey }: { refreshKey?: string }) {
     }
   }, [refreshKey])
 
-  if (loading && !statsData) return <p className={empty}>Loading sales…</p>
+  if (loading && !statsData) return <PageSpinner label="Loading sales…" />
   if (error) return <p className={alert}>{error}</p>
   if (!statsData) return null
   const statusBreakdown = statsData.statusBreakdown ?? []

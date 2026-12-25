@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { money, mediaUrl } from '../lib/format'
 import { Field } from '../components/Layout'
+import { BusyOverlay, ButtonBusy, Spinner } from '../components/Spinner'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { clearCart, removeFromCart, setNote, setQuantity } from '../store/slices/cartSlice'
 import { loadCatalog } from '../store/slices/catalogSlice'
@@ -73,6 +74,7 @@ export function CartPage() {
 export function CheckoutPage() {
   const items = useAppSelector((state) => state.cart.items)
   const tables = useAppSelector((state) => state.catalog.tables)
+  const catalogStatus = useAppSelector((state) => state.catalog.status)
   const customer = useAppSelector((state) => state.auth.customer)
   const { placing, error } = useAppSelector((state) => state.orders)
   const dispatch = useAppDispatch()
@@ -176,6 +178,12 @@ export function CheckoutPage() {
                     </option>
                   ))}
               </select>
+              {catalogStatus === 'loading' && tables.length === 0 && (
+                <p className={`${muted} flex items-center gap-2`}>
+                  <Spinner size="sm" />
+                  Loading tables…
+                </p>
+              )}
               {tables.length > 0 && tables.every((item) => item.status !== 'available') && (
                 <p className={muted}>Every table is booked right now. Choose takeaway or delivery.</p>
               )}
@@ -206,7 +214,7 @@ export function CheckoutPage() {
           <p className={muted}>This ticket is under {customer.name}.</p>
           {error && <p className={alert}>{error}</p>}
           <button className={btn} disabled={placing}>
-            {placing ? 'Sending…' : `Place order · ${money(total)}`}
+            <ButtonBusy busy={placing} idle={`Place order · ${money(total)}`} busyLabel="Sending…" />
           </button>
         </div>
         <aside className={`${panel} ${stack}`}>
@@ -218,6 +226,7 @@ export function CheckoutPage() {
           ))}
         </aside>
       </form>
+      <BusyOverlay show={placing} label="Sending your order…" />
     </div>
   )
 }

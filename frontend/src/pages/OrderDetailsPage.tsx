@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { fetchOrder } from '../api/restaurant'
 import { errorMessage } from '../api/client'
 import { OrderTimeline } from '../components/OrderTimeline'
+import { PageSpinner } from '../components/Spinner'
 import { isActiveOrder, normalizeStatus } from '../lib/orderFlow'
 import { formatAddress, money, refName, when } from '../lib/format'
 import { useAppSelector } from '../store/hooks'
@@ -67,7 +68,7 @@ export function OrderDetailsPage() {
       </div>
       {error && <p className={`${alert} mt-4`}>{error}</p>}
       {loading ? (
-        <p className={empty}>Loading order…</p>
+        <PageSpinner label="Loading order…" />
       ) : !order || !allowed ? (
         <p className={empty}>That order could not be found.</p>
       ) : (

@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Field } from '../components/Layout'
 import { AdminSalesPanel } from '../components/SalesCharts'
+import { BusyOverlay, ButtonBusy, PageSpinner, Spinner } from '../components/Spinner'
 import { money, refName, when } from '../lib/format'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { clearAuthError, signInStaff } from '../store/slices/authSlice'
@@ -68,7 +69,7 @@ export function StaffLoginPage() {
         </Field>
         {error && <p className={alert}>{error}</p>}
         <button className={btn} disabled={status === 'loading'} onClick={() => dispatch(clearAuthError())}>
-          Unlock the floor
+          <ButtonBusy busy={status === 'loading'} idle="Unlock the floor" busyLabel="Signing in…" />
         </button>
       </form>
     </div>
@@ -78,8 +79,8 @@ export function StaffLoginPage() {
 export function DashboardPage() {
   const dispatch = useAppDispatch()
   const staff = useAppSelector((state) => state.auth.staff)
-  const { menus, categories, tables, error } = useAppSelector((state) => state.catalog)
-  const { orders } = useAppSelector((state) => state.orders)
+  const { menus, categories, tables, status: catalogStatus, error } = useAppSelector((state) => state.catalog)
+  const { orders, status: orderStatus } = useAppSelector((state) => state.orders)
 
   useEffect(() => {
     void dispatch(loadCatalog())
@@ -97,6 +98,10 @@ export function DashboardPage() {
         <p className={muted}>{roleHomeCopy(role)}</p>
       </div>
       {error && <p className={alert}>{error}</p>}
+      {catalogStatus === 'loading' && menus.length === 0 && tables.length === 0 ? (
+        <PageSpinner label="Loading the floor…" />
+      ) : (
+        <>
       <div className={stats}>
         {canAccess(role, 'menu') && (
           <div className={panel}><span className={muted}>Dishes</span><b className="block font-serif text-4xl font-medium">{menus.length}</b></div>
@@ -117,7 +122,9 @@ export function DashboardPage() {
       {role === 'admin' && <AdminSalesPanel refreshKey={orders[0]?._id} />}
       <div className={panel}>
         <h3 className="font-serif text-2xl">Latest orders</h3>
-        {orders.length === 0 ? (
+        {orderStatus === 'loading' && orders.length === 0 ? (
+          <PageSpinner label="Loading tickets…" />
+        ) : orders.length === 0 ? (
           <p className={empty}>No tickets yet.</p>
         ) : (
           <table className={sheet}>
@@ -138,13 +145,15 @@ export function DashboardPage() {
           </table>
         )}
       </div>
+        </>
+      )}
     </div>
   )
 }
 
 export function TablesPage() {
   const dispatch = useAppDispatch()
-  const { tables, saving, error } = useAppSelector((state) => state.catalog)
+  const { tables, saving, busyId, status, error } = useAppSelector((state) => state.catalog)
   const [capacity, setCapacity] = useState('2')
 
   useEffect(() => {
@@ -168,19 +177,30 @@ export function TablesPage() {
         <Field label="Seats">
           <input type="number" min="1" value={capacity} onChange={(event) => setCapacity(event.target.value)} />
         </Field>
-        <button className={btn} disabled={saving}>Add table</button>
+        <button className={btn} disabled={saving}>
+          <ButtonBusy busy={saving && !busyId} idle="Add table" busyLabel="Adding…" />
+        </button>
       </form>
-      <div className={grid}>
-        {tables.map((table) => (
-          <TableCard key={table._id} table={table} />
-        ))}
-      </div>
+      {status === 'loading' && tables.length === 0 ? (
+        <PageSpinner label="Loading tables…" />
+      ) : tables.length === 0 ? (
+        <p className={empty}>No tables yet. Add the first table.</p>
+      ) : (
+        <div className={grid}>
+          {tables.map((table) => (
+            <TableCard key={table._id} table={table} />
+          ))}
+        </div>
+      )}
+      <BusyOverlay show={saving} label={busyId ? 'Updating…' : 'Saving…'} />
     </div>
   )
 }
 
 function TableCard({ table }: { table: DiningTable }) {
   const dispatch = useAppDispatch()
+  const { saving, busyId } = useAppSelector((state) => state.catalog)
+  const rowBusy = saving && busyId === table._id
   return (
     <article className={`${panel} ${stack}`}>
       <div className="flex items-center justify-between gap-3">
@@ -188,19 +208,26 @@ function TableCard({ table }: { table: DiningTable }) {
         <span className={pill(table.status)}>{table.status.replaceAll('_', ' ')}</span>
       </div>
       <p className={muted}>Seats {table.capacity}</p>
-      <select
-        className={control}
-        value={table.status}
-        onChange={(event) =>
-          dispatch(saveTable({ id: table._id, body: { status: event.target.value as TableStatus } }))
-        }
-      >
-        <option value="available">available</option>
-        <option value="occupied">occupied</option>
-        <option value="reserved">reserved</option>
-        <option value="out_of_service">out of service</option>
-      </select>
-      <button className={`${btnDanger} w-fit`} onClick={() => dispatch(removeTable(table._id))}>Remove</button>
+      <div className="flex items-center gap-2">
+        <select
+          className={control}
+          value={table.status}
+          disabled={saving}
+          onChange={(event) =>
+            dispatch(saveTable({ id: table._id, body: { status: event.target.value as TableStatus } }))
+          }
+        >
+          <option value="available">available</option>
+          <option value="occupied">occupied</option>
+          <option value="reserved">reserved</option>
+          <option value="out_of_service">out of service</option>
+        </select>
+        {rowBusy && <Spinner size="sm" />}
+      </div>
+      <button className={`${btnDanger} w-fit`} disabled={saving} onClick={() => dispatch(removeTable(table._id))}>
+        {rowBusy ? <Spinner size="sm" /> : null}
+        Remove
+      </button>
     </article>
   )
 }
@@ -231,7 +258,7 @@ function orderMatches(
 
 export function StaffOrdersPage() {
   const dispatch = useAppDispatch()
-  const { orders, pagination, status, error } = useAppSelector((state) => state.orders)
+  const { orders, pagination, status, busyId, error } = useAppSelector((state) => state.orders)
   const page = pagination?.currentPage ?? 1
   const [query, setQuery] = useState('')
   const [search, setSearch] = useState('')
@@ -324,10 +351,11 @@ export function StaffOrdersPage() {
         </div>
       </div>
       {error && <p className={alert}>{error}</p>}
-      {status === 'loading' && <p className={empty}>Loading tickets…</p>}
-      {status !== 'loading' && visible.length === 0 && (
+      {status === 'loading' && orders.length === 0 ? (
+        <PageSpinner label="Loading tickets…" />
+      ) : status !== 'loading' && visible.length === 0 ? (
         <p className={empty}>No tickets match that search, date, or status.</p>
-      )}
+      ) : (
       <div className={panel}>
         <table className={sheet}>
           <thead>
@@ -352,6 +380,7 @@ export function StaffOrdersPage() {
                     <select
                       className="rounded-xl border border-line bg-white px-2 py-1.5 text-sm"
                       value={normalizeStatus(order)}
+                      disabled={busyId === order._id}
                       onChange={(event) =>
                         dispatch(confirmOrderStatus({ id: order._id, status: event.target.value as OrderStatus }))
                       }
@@ -362,6 +391,7 @@ export function StaffOrdersPage() {
                         </option>
                       ))}
                     </select>
+                    {busyId === order._id && <Spinner size="sm" />}
                   </div>
                 </td>
               </tr>
@@ -369,13 +399,15 @@ export function StaffOrdersPage() {
           </tbody>
         </table>
       </div>
+      )}
+      <BusyOverlay show={Boolean(busyId)} label="Updating ticket…" />
     </div>
   )
 }
 
 export function CustomersPage() {
   const dispatch = useAppDispatch()
-  const { customers, status, error } = useAppSelector((state) => state.people)
+  const { customers, status, saving, busyId, error } = useAppSelector((state) => state.people)
 
   useEffect(() => {
     void dispatch(loadCustomers())
@@ -392,7 +424,9 @@ export function CustomersPage() {
           {error} <button className={`${btnGhost} ${btnSmall}`} onClick={() => dispatch(clearPeopleError())}>Dismiss</button>
         </p>
       )}
-      {status === 'loading' && <p className={empty}>Loading guests…</p>}
+      {status === 'loading' && customers.length === 0 ? (
+        <PageSpinner label="Loading guests…" />
+      ) : (
       <div className={panel}>
         <table className={sheet}>
           <thead><tr><th>Name</th><th>Phone</th><th>Email</th><th>Points</th><th></th></tr></thead>
@@ -403,12 +437,19 @@ export function CustomersPage() {
                 <td>{customer.phone}</td>
                 <td>{customer.email}</td>
                 <td>{customer.loyaltyPoints ?? 0}</td>
-                <td><button className={btnDanger} onClick={() => dispatch(removeCustomer(customer._id))}>Delete</button></td>
+                <td>
+                  <button className={btnDanger} disabled={saving} onClick={() => dispatch(removeCustomer(customer._id))}>
+                    {busyId === customer._id ? <Spinner size="sm" /> : null}
+                    Delete
+                  </button>
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+      )}
+      <BusyOverlay show={saving} label="Deleting guest…" />
     </div>
   )
 }

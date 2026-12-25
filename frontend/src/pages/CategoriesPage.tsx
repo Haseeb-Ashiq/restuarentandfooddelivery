@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { Dialog, Field } from '../components/Layout'
+import { BusyOverlay, ButtonBusy, PageSpinner, Spinner } from '../components/Spinner'
 import { mediaUrl } from '../lib/format'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
 import {
@@ -25,12 +26,16 @@ function IconButton({
   label,
   active,
   danger,
+  busy,
+  disabled,
   onClick,
   children,
 }: {
   label: string
   active?: boolean
   danger?: boolean
+  busy?: boolean
+  disabled?: boolean
   onClick: () => void
   children: ReactNode
 }) {
@@ -39,8 +44,9 @@ function IconButton({
       type="button"
       aria-label={label}
       title={label}
+      disabled={disabled || busy}
       onClick={onClick}
-      className={`grid size-9 cursor-pointer place-items-center rounded-full border ${
+      className={`grid size-9 cursor-pointer place-items-center rounded-full border disabled:cursor-wait disabled:opacity-60 ${
         danger
           ? 'border-red-200 text-danger'
           : active
@@ -48,7 +54,7 @@ function IconButton({
             : 'border-line bg-transparent text-ink'
       }`}
     >
-      {children}
+      {busy ? <Spinner size="sm" /> : children}
     </button>
   )
 }
@@ -117,20 +123,30 @@ function CategoryPhoto({ category, className }: { category: Category; className:
 
 function CategoryActions({ category, onEdit }: { category: Category; onEdit: (category: Category) => void }) {
   const dispatch = useAppDispatch()
+  const { saving, busyId } = useAppSelector((state) => state.catalog)
   const hidden = category.isActive === false
+  const rowBusy = saving && busyId === category._id
 
   return (
     <div className="flex items-center gap-2">
-      <IconButton label={`Edit ${category.name}`} onClick={() => onEdit(category)}>
+      <IconButton label={`Edit ${category.name}`} disabled={saving} onClick={() => onEdit(category)}>
         <PencilIcon />
       </IconButton>
       <IconButton
         label={hidden ? `Show ${category.name}` : `Hide ${category.name}`}
+        busy={rowBusy}
+        disabled={saving}
         onClick={() => dispatch(saveCategory({ id: category._id, body: { isActive: hidden } }))}
       >
         <EyeIcon off={hidden} />
       </IconButton>
-      <IconButton label={`Delete ${category.name}`} danger onClick={() => dispatch(removeCategory(category._id))}>
+      <IconButton
+        label={`Delete ${category.name}`}
+        danger
+        busy={rowBusy}
+        disabled={saving}
+        onClick={() => dispatch(removeCategory(category._id))}
+      >
         <TrashIcon />
       </IconButton>
     </div>
@@ -139,7 +155,7 @@ function CategoryActions({ category, onEdit }: { category: Category; onEdit: (ca
 
 export function CategoriesPage() {
   const dispatch = useAppDispatch()
-  const { categories, saving, error } = useAppSelector((state) => state.catalog)
+  const { categories, saving, busyId, status, error } = useAppSelector((state) => state.catalog)
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState<Category | null>(null)
   const [view, setView] = useState<ViewMode>(readViewMode)
@@ -206,7 +222,7 @@ export function CategoriesPage() {
           <IconButton label="Card view" active={view === 'cards'} onClick={() => changeView('cards')}>
             <CardsIcon />
           </IconButton>
-          <button className={btn} onClick={openAdd}>
+          <button className={btn} disabled={saving} onClick={openAdd}>
             Add category
           </button>
         </div>
@@ -219,7 +235,9 @@ export function CategoriesPage() {
           </button>
         </p>
       )}
-      {categories.length === 0 ? (
+      {status === 'loading' && categories.length === 0 ? (
+        <PageSpinner label="Loading categories…" />
+      ) : categories.length === 0 ? (
         <p className={empty}>No categories yet. Add the first one to start the menu.</p>
       ) : view === 'list' ? (
         <div className={`${panel} overflow-x-auto`}>
@@ -300,10 +318,11 @@ export function CategoriesPage() {
             <textarea value={description} onChange={(event) => setDescription(event.target.value)} />
           </Field>
           <button className={`${btn} w-fit`} disabled={saving}>
-            {saving ? 'Saving…' : editing ? 'Save changes' : 'Add category'}
+            <ButtonBusy busy={saving} idle={editing ? 'Save changes' : 'Add category'} busyLabel="Saving…" />
           </button>
         </form>
       </Dialog>
+      <BusyOverlay show={saving} label={busyId ? 'Updating…' : 'Saving…'} />
     </div>
   )
 }

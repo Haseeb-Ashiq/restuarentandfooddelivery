@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
+import { PageSpinner } from '../components/Spinner'
 import { mediaUrl, money, categoryId } from '../lib/format'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { addToCart } from '../store/slices/cartSlice'
@@ -105,7 +106,7 @@ export function HomePage() {
         <Link to="/menu">Full menu</Link>
       </div>
       {status === 'loading' && menus.length === 0 ? (
-        <p className={empty}>Setting the table…</p>
+        <PageSpinner label="Setting the table…" />
       ) : featured.length === 0 ? (
         <p className={empty}>The kitchen has not posted dishes yet. Add them from the staff floor.</p>
       ) : (
@@ -182,7 +183,7 @@ export function MenuPage() {
       </div>
       {error && <p className={alert}>{error}</p>}
       {status === 'loading' && menus.length === 0 ? (
-        <p className={empty}>Setting the table…</p>
+        <PageSpinner label="Setting the table…" />
       ) : visible.length === 0 ? (
         <p className={empty}>Nothing matches that yet.</p>
       ) : (

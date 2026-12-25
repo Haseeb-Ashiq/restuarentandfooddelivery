@@ -1,5 +1,4 @@
 const menuModels = require("../models/menu.models");
-const { emitCatalogEvent } = require("../utils/socket");
 
 /**
  * @function isMenuExist to find already existed menu
@@ -27,7 +26,6 @@ const addMenu = async (req, res) => {
             price,
             images: file.map(f => `localhost:5000/public/${f.filename}`)
         })
-        emitCatalogEvent('menu', 'created', menu);
         return res.status(201).json({ data: { menu } })
     } catch (error) {
         return res.status(500).json(error.message)
@@ -88,7 +86,6 @@ const updateMenu = async (req, res) => {
             updates.images = req.files.map((file) => `localhost:5000/public/${file.filename}`);
         }
         const updatedMenu = await menuModels.findByIdAndUpdate(id, updates, { new: true }).exec();
-        emitCatalogEvent('menu', 'updated', updatedMenu);
         return res.status(200).json({ data: { updatedMenu } });
     } catch (error) {
         return res.status(500).json(error.message);
@@ -99,7 +96,6 @@ const updateMenu = async (req, res) => {
 const deleteMenu = async (req, res) => {
     try {
         await menuModels.findByIdAndDelete(req.params.id).exec();
-        emitCatalogEvent('menu', 'deleted', { _id: req.params.id });
         return res.status(201).json({ msg: 'menu deleted.' })
     } catch (error) {
         return res.status(500).json(error.message)

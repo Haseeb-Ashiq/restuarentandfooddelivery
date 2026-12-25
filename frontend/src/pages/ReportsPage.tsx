@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react'
 import { fetchSalesReport } from '../api/restaurant'
 import { errorMessage } from '../api/client'
 import { BarChart, PieChart, STATUS_COLORS, TYPE_COLORS } from '../components/SalesCharts'
+import { ButtonBusy, PageSpinner } from '../components/Spinner'
 import { money } from '../lib/format'
 import { downloadSalesReport } from '../lib/reportPdf'
 import type { SalesReport } from '../types'
-import { alert, btn, control, empty, kicker, muted, panel, stack, title } from '../ui'
+import { alert, btn, control, kicker, muted, panel, stack, title } from '../ui'
 
 function localDateKey(date = new Date()) {
   const month = String(date.getMonth() + 1).padStart(2, '0')
@@ -65,11 +66,11 @@ export function ReportsPage() {
           <input className={control} type="date" value={to} onChange={(event) => setTo(event.target.value)} />
         </label>
         <button className={btn} disabled={!report || loading} onClick={() => report && downloadSalesReport(report)}>
-          Generate PDF
+          <ButtonBusy busy={loading} idle="Generate PDF" busyLabel="Building…" />
         </button>
       </div>
       {error && <p className={alert}>{error}</p>}
-      {loading && <p className={empty}>Building the report…</p>}
+      {loading && <PageSpinner label="Building the report…" />}
       {report && !loading && (
         <div className={stack}>
           <div className={panel}>

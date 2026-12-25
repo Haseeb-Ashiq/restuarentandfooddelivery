@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { fetchUser } from '../api/auth'
 import { errorMessage } from '../api/client'
+import { PageSpinner } from '../components/Spinner'
 import { mediaUrl, when } from '../lib/format'
 import type { StaffUser } from '../types'
 import { alert, btnGhost, btnSmall, empty, kicker, muted, panel, pill, stack, title } from '../ui'
@@ -71,7 +72,7 @@ export function TeamProfilePage() {
       </div>
       {error && <p className={alert}>{error}</p>}
       {loading ? (
-        <p className={empty}>Loading profile…</p>
+        <PageSpinner label="Loading profile…" />
       ) : !user ? (
         <p className={empty}>That teammate could not be found.</p>
       ) : (

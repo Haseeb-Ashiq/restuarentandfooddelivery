@@ -9,6 +9,7 @@ interface OrdersState {
   pagination: Pagination | null
   status: 'idle' | 'loading'
   placing: boolean
+  busyId: string | null
   error: string | null
   lastPlaced: Order | null
 }
@@ -18,6 +19,7 @@ const initialState: OrdersState = {
   pagination: null,
   status: 'idle',
   placing: false,
+  busyId: null,
   error: null,
   lastPlaced: null,
 }
@@ -129,7 +131,12 @@ const ordersSlice = createSlice({
         state.placing = false
         state.error = String(action.payload ?? 'Could not place the order')
       })
+      .addCase(confirmOrderStatus.pending, (state, action) => {
+        state.busyId = action.meta.arg.id
+        state.error = null
+      })
       .addCase(confirmOrderStatus.fulfilled, (state, action) => {
+        state.busyId = null
         const incoming = action.payload
         state.orders = state.orders.map((order) =>
           order._id === incoming._id ? { ...order, ...incoming } : order,
@@ -137,6 +144,7 @@ const ordersSlice = createSlice({
         if (state.lastPlaced?._id === incoming._id) state.lastPlaced = { ...state.lastPlaced, ...incoming }
       })
       .addCase(confirmOrderStatus.rejected, (state, action) => {
+        state.busyId = null
         state.error = String(action.payload ?? 'Could not update the order status')
       })
   },

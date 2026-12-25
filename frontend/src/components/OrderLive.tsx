@@ -25,16 +25,10 @@ export function OrderLive() {
       if (table?._id) dispatch(removeLiveTable(table._id))
     }
 
-    const onCatalog = (payload: { resource?: string }) => {
-      if (payload?.resource === 'category') return
-      void dispatch(loadCatalog())
-    }
-
     socket.on('order:created', onOrder)
     socket.on('order:status', onOrder)
     socket.on('table:updated', onTable)
     socket.on('table:deleted', onTableDeleted)
-    socket.on('catalog:updated', onCatalog)
 
     const join = () => {
       if (staff?.token) socket.emit('join:staff')
@@ -50,7 +44,6 @@ export function OrderLive() {
       socket.off('order:status', onOrder)
       socket.off('table:updated', onTable)
       socket.off('table:deleted', onTableDeleted)
-      socket.off('catalog:updated', onCatalog)
       socket.off('connect', join)
     }
   }, [dispatch, staff?.token, customer?._id, lastPlaced?._id])

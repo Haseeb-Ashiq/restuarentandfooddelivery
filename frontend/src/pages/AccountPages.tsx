@@ -4,6 +4,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { registerCustomer } from '../api/auth'
 import { errorMessage } from '../api/client'
 import { Field } from '../components/Layout'
+import { ButtonBusy, PageSpinner } from '../components/Spinner'
 import { formatAddress, money, refName, when } from '../lib/format'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { clearAuthError, signInCustomer } from '../store/slices/authSlice'
@@ -42,7 +43,9 @@ export function CustomerLoginPage() {
           <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} required />
         </Field>
         {error && <p className={alert}>{error}</p>}
-        <button className={btn} disabled={status === 'loading'}>Enter</button>
+        <button className={btn} disabled={status === 'loading'}>
+          <ButtonBusy busy={status === 'loading'} idle="Enter" busyLabel="Signing in…" />
+        </button>
         <Link to={`/register?next=${encodeURIComponent(next)}`} onClick={() => dispatch(clearAuthError())}>Create a guest profile</Link>
       </form>
     </div>
@@ -88,7 +91,9 @@ export function RegisterPage() {
         <Field label="Email"><input type="email" value={form.email} onChange={(event) => set('email', event.target.value)} required /></Field>
         <Field label="Password"><input type="password" value={form.password} onChange={(event) => set('password', event.target.value)} required /></Field>
         {error && <p className={alert}>{error}</p>}
-        <button className={btn} disabled={pending}>{pending ? 'Saving…' : 'Create profile'}</button>
+        <button className={btn} disabled={pending}>
+          <ButtonBusy busy={pending} idle="Create profile" busyLabel="Saving…" />
+        </button>
         <Link to={`/login?next=${encodeURIComponent(next)}`}>Already have a profile</Link>
       </form>
     </div>
@@ -150,7 +155,7 @@ export function OrdersPage() {
         </p>
       )}
       {error && <p className={`${alert} mt-4`}>{error}</p>}
-      {status === 'loading' && <p className={empty}>Checking the pass…</p>}
+      {status === 'loading' && shown.length === 0 && <PageSpinner label="Checking the pass…" />}
       {!customer && !lastPlaced && (
         <p className={empty}>Sign in with a registered guest profile to see your tickets and place an online order.</p>
       )}

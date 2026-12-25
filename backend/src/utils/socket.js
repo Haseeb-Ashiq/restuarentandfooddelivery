@@ -53,20 +53,9 @@ function emitTableDeleted(tableId) {
   io.emit('table:deleted', { _id: String(tableId) });
 }
 
-// function emitCatalogEvent(resource, action, item) {
-//   if (!io) return;
-//   const payload = {
-//     resource,
-//     action,
-//     item: item && typeof item.toObject === 'function' ? item.toObject() : item,
-//   };
-//   io.emit('catalog:updated', payload);
-// }
-
 module.exports = {
   initSocket,
   emitOrderEvent,
   emitTableEvent,
   emitTableDeleted,
-  // emitCatalogEvent,
 };

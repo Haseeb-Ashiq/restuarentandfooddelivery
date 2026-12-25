@@ -8,6 +8,7 @@ interface PeopleState {
   users: StaffUser[]
   status: 'idle' | 'loading'
   saving: boolean
+  busyId: string | null
   error: string | null
 }
 
@@ -16,7 +17,19 @@ const initialState: PeopleState = {
   users: [],
   status: 'idle',
   saving: false,
+  busyId: null,
   error: null,
+}
+
+function markBusy(state: PeopleState, id?: string) {
+  state.saving = true
+  state.busyId = id ?? null
+  state.error = null
+}
+
+function clearBusy(state: PeopleState) {
+  state.saving = false
+  state.busyId = null
 }
 
 export const loadCustomers = createAsyncThunk('people/customers', async (_, { rejectWithValue }) => {
@@ -106,10 +119,15 @@ const peopleSlice = createSlice({
         state.status = 'idle'
         state.error = String(action.payload)
       })
+      .addCase(removeCustomer.pending, (state, action) => {
+        markBusy(state, action.meta.arg)
+      })
       .addCase(removeCustomer.fulfilled, (state, action) => {
+        clearBusy(state)
         state.customers = state.customers.filter((item) => item._id !== action.payload)
       })
       .addCase(removeCustomer.rejected, (state, action) => {
+        clearBusy(state)
         state.error = String(action.payload)
       })
       .addCase(loadUsers.pending, (state) => {
@@ -125,33 +143,36 @@ const peopleSlice = createSlice({
         state.error = String(action.payload)
       })
       .addCase(createUser.pending, (state) => {
-        state.saving = true
-        state.error = null
+        markBusy(state)
       })
       .addCase(createUser.fulfilled, (state, action) => {
-        state.saving = false
+        clearBusy(state)
         state.users.unshift(action.payload)
       })
       .addCase(createUser.rejected, (state, action) => {
-        state.saving = false
+        clearBusy(state)
         state.error = String(action.payload)
       })
-      .addCase(saveUser.pending, (state) => {
-        state.saving = true
-        state.error = null
+      .addCase(saveUser.pending, (state, action) => {
+        markBusy(state, action.meta.arg.id)
       })
       .addCase(saveUser.fulfilled, (state, action) => {
-        state.saving = false
+        clearBusy(state)
         state.users = state.users.map((item) => (item._id === action.payload._id ? { ...item, ...action.payload } : item))
       })
       .addCase(saveUser.rejected, (state, action) => {
-        state.saving = false
+        clearBusy(state)
         state.error = String(action.payload)
       })
+      .addCase(removeUser.pending, (state, action) => {
+        markBusy(state, action.meta.arg)
+      })
       .addCase(removeUser.fulfilled, (state, action) => {
+        clearBusy(state)
         state.users = state.users.filter((item) => item._id !== action.payload)
       })
       .addCase(removeUser.rejected, (state, action) => {
+        clearBusy(state)
         state.error = String(action.payload)
       })
   },

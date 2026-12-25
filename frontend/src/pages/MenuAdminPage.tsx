@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { Dialog, Field } from '../components/Layout'
+import { BusyOverlay, ButtonBusy, PageSpinner, Spinner } from '../components/Spinner'
 import { categoryId, mediaUrl, money } from '../lib/format'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { createMenu, loadCatalog, removeMenu, saveMenu } from '../store/slices/catalogSlice'
@@ -20,12 +21,16 @@ function IconButton({
   label,
   active,
   danger,
+  busy,
+  disabled,
   onClick,
   children,
 }: {
   label: string
   active?: boolean
   danger?: boolean
+  busy?: boolean
+  disabled?: boolean
   onClick: () => void
   children: ReactNode
 }) {
@@ -34,8 +39,9 @@ function IconButton({
       type="button"
       aria-label={label}
       title={label}
+      disabled={disabled || busy}
       onClick={onClick}
-      className={`grid size-9 cursor-pointer place-items-center rounded-full border ${
+      className={`grid size-9 cursor-pointer place-items-center rounded-full border disabled:cursor-wait disabled:opacity-60 ${
         danger
           ? 'border-red-200 text-danger'
           : active
@@ -43,7 +49,7 @@ function IconButton({
             : 'border-line bg-transparent text-ink'
       }`}
     >
-      {children}
+      {busy ? <Spinner size="sm" /> : children}
     </button>
   )
 }
@@ -120,15 +126,19 @@ function MenuPhoto({ item, className }: { item: MenuItem; className: string }) {
 
 function MenuActions({ item, onEdit }: { item: MenuItem; onEdit: (item: MenuItem) => void }) {
   const dispatch = useAppDispatch()
+  const { saving, busyId } = useAppSelector((state) => state.catalog)
   const unavailable = item.isAvailable === false
+  const rowBusy = saving && busyId === item._id
 
   return (
     <div className="flex items-center gap-2">
-      <IconButton label={`Edit ${item.name}`} onClick={() => onEdit(item)}>
+      <IconButton label={`Edit ${item.name}`} disabled={saving} onClick={() => onEdit(item)}>
         <PencilIcon />
       </IconButton>
       <IconButton
         label={unavailable ? `Mark ${item.name} available` : `Mark ${item.name} unavailable`}
+        busy={rowBusy}
+        disabled={saving}
         onClick={() => dispatch(saveMenu({ id: item._id, body: { isAvailable: unavailable } }))}
       >
         <EyeIcon off={unavailable} />
@@ -136,11 +146,19 @@ function MenuActions({ item, onEdit }: { item: MenuItem; onEdit: (item: MenuItem
       <IconButton
         label={item.isFeatured ? `Remove ${item.name} from featured` : `Feature ${item.name}`}
         active={item.isFeatured}
+        busy={rowBusy}
+        disabled={saving}
         onClick={() => dispatch(saveMenu({ id: item._id, body: { isFeatured: !item.isFeatured } }))}
       >
         <StarIcon filled={item.isFeatured} />
       </IconButton>
-      <IconButton label={`Delete ${item.name}`} danger onClick={() => dispatch(removeMenu(item._id))}>
+      <IconButton
+        label={`Delete ${item.name}`}
+        danger
+        busy={rowBusy}
+        disabled={saving}
+        onClick={() => dispatch(removeMenu(item._id))}
+      >
         <TrashIcon />
       </IconButton>
     </div>
@@ -149,7 +167,7 @@ function MenuActions({ item, onEdit }: { item: MenuItem; onEdit: (item: MenuItem
 
 export function MenuAdminPage() {
   const dispatch = useAppDispatch()
-  const { menus, categories, saving, error } = useAppSelector((state) => state.catalog)
+  const { menus, categories, saving, busyId, status, error } = useAppSelector((state) => state.catalog)
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState<MenuItem | null>(null)
   const [view, setView] = useState<ViewMode>(readViewMode)
@@ -254,7 +272,7 @@ export function MenuAdminPage() {
           <IconButton label="Card view" active={view === 'cards'} onClick={() => changeView('cards')}>
             <CardsIcon />
           </IconButton>
-          <button className={btn} onClick={openAdd}>
+          <button className={btn} disabled={saving} onClick={openAdd}>
             Add Menu
           </button>
         </div>
@@ -298,7 +316,9 @@ export function MenuAdminPage() {
           </button>
         </div>
       </div>
-      {menus.length === 0 ? (
+      {status === 'loading' && menus.length === 0 ? (
+        <PageSpinner label="Loading dishes…" />
+      ) : menus.length === 0 ? (
         <p className={empty}>No dishes yet. Add the first menu item.</p>
       ) : visible.length === 0 ? (
         <p className={empty}>No dishes match that search or filter.</p>
@@ -422,10 +442,11 @@ export function MenuAdminPage() {
             />
           </Field>
           <button className={`${btn} w-fit`} disabled={saving}>
-            {saving ? 'Saving…' : editing ? 'Save changes' : 'Add Menu'}
+            <ButtonBusy busy={saving} idle={editing ? 'Save changes' : 'Add Menu'} busyLabel="Saving…" />
           </button>
         </form>
       </Dialog>
+      <BusyOverlay show={saving} label={busyId ? 'Updating…' : 'Saving…'} />
     </div>
   )
 }
