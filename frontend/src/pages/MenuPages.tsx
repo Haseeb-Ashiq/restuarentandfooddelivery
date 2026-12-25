@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { mediaUrl, money, categoryId } from '../lib/format'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
@@ -7,13 +7,33 @@ import { loadCatalog } from '../store/slices/catalogSlice'
 import type { MenuItem } from '../types'
 import { alert, btn, btnGhost, chip, control, display, empty, grid, kicker, muted, page, title } from '../ui'
 
-function DishCard({ item, categoryName }: { item: MenuItem; categoryName?: string }) {
+function DishCard({ item, categoryName, index = 0 }: { item: MenuItem; categoryName?: string; index?: number }) {
   const dispatch = useAppDispatch()
   const photo = mediaUrl(item.images?.[0])
+  const [failed, setFailed] = useState(false)
+  const showPhoto = Boolean(photo) && !failed
+
   return (
-    <article className="flex flex-col overflow-hidden rounded-2xl border border-line bg-paper shadow-[0_18px_50px_rgba(28,20,16,0.08)]">
-      <div className="grid aspect-4/3 place-items-center bg-linear-to-br from-[#efe2d0] to-[#d7c3a6] font-serif text-3xl text-ink-soft">
-        {photo ? <img className="h-full w-full object-cover" src={photo} alt="" /> : item.name.slice(0, 1)}
+    <article
+      className="group flex flex-col overflow-hidden rounded-2xl border border-line bg-paper shadow-[0_18px_50px_rgba(28,20,16,0.08)] transition duration-300 ease-out hover:-translate-y-1.5 hover:shadow-[0_26px_60px_rgba(28,20,16,0.16)] motion-safe:animate-dish-in"
+      style={{ animationDelay: `${Math.min(index, 8) * 70}ms` }}
+    >
+      <div className="relative aspect-4/3 overflow-hidden bg-linear-to-br from-[#efe2d0] to-[#d7c3a6]">
+        {showPhoto ? (
+          <img
+            className="absolute inset-0 h-full w-full object-cover object-center transition duration-500 ease-out group-hover:scale-105"
+            src={photo}
+            alt={item.name}
+            onError={() => setFailed(true)}
+          />
+        ) : (
+          <div className="grid h-full place-items-center font-serif text-3xl text-ink-soft">{item.name.slice(0, 1)}</div>
+        )}
+        {item.isFeatured && (
+          <span className="absolute top-3 left-3 rounded-full bg-ink/80 px-2.5 py-1 text-[0.7rem] font-medium tracking-wide text-cream backdrop-blur-sm">
+            Featured
+          </span>
+        )}
       </div>
       <div className="flex flex-1 flex-col gap-2 p-4">
         <div className="flex items-center justify-between gap-3">
@@ -23,7 +43,7 @@ function DishCard({ item, categoryName }: { item: MenuItem; categoryName?: strin
         <p className={muted}>{categoryName || 'Kitchen'}</p>
         <p>{item.description || 'Prepared to order.'}</p>
         <button
-          className={`${btn} mt-auto`}
+          className={`${btn} mt-auto transition duration-200 hover:bg-ember-deep`}
           disabled={item.isAvailable === false}
           onClick={() =>
             dispatch(
@@ -90,8 +110,8 @@ export function HomePage() {
         <p className={empty}>The kitchen has not posted dishes yet. Add them from the staff floor.</p>
       ) : (
         <div className={grid}>
-          {featured.map((item) => (
-            <DishCard key={item._id} item={item} categoryName={names.get(categoryId(item.category))} />
+          {featured.map((item, index) => (
+            <DishCard key={item._id} item={item} categoryName={names.get(categoryId(item.category))} index={index} />
           ))}
         </div>
       )}
@@ -145,8 +165,8 @@ export function MenuPage() {
         <p className={empty}>Nothing matches that yet.</p>
       ) : (
         <div className={grid}>
-          {visible.map((item) => (
-            <DishCard key={item._id} item={item} categoryName={names.get(categoryId(item.category))} />
+          {visible.map((item, index) => (
+            <DishCard key={item._id} item={item} categoryName={names.get(categoryId(item.category))} index={index} />
           ))}
         </div>
       )}

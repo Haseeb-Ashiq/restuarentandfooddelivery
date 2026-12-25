@@ -115,7 +115,7 @@ function MenuPhoto({ item, className }: { item: MenuItem; className: string }) {
     )
   }
 
-  return <img className={`object-cover ${className}`} src={photo} alt={item.name} onError={() => setFailed(true)} />
+  return <img className={`object-cover object-center ${className}`} src={photo} alt={item.name} onError={() => setFailed(true)} />
 }
 
 function MenuActions({ item, onEdit }: { item: MenuItem; onEdit: (item: MenuItem) => void }) {
@@ -343,9 +343,18 @@ export function MenuAdminPage() {
         </div>
       ) : (
         <div className={grid}>
-          {visible.map((item) => (
-            <article key={item._id} className="overflow-hidden rounded-2xl border border-line bg-paper shadow-[0_18px_50px_rgba(28,20,16,0.08)]">
-              <MenuPhoto item={item} className="h-40 w-full" />
+          {visible.map((item, index) => (
+            <article
+              key={item._id}
+              className="group overflow-hidden rounded-2xl border border-line bg-paper shadow-[0_18px_50px_rgba(28,20,16,0.08)] transition duration-300 ease-out hover:-translate-y-1.5 hover:shadow-[0_26px_60px_rgba(28,20,16,0.16)] motion-safe:animate-dish-in"
+              style={{ animationDelay: `${Math.min(index, 8) * 70}ms` }}
+            >
+              <div className="relative aspect-4/3 overflow-hidden">
+                <MenuPhoto
+                  item={item}
+                  className="absolute inset-0 h-full w-full transition duration-500 ease-out group-hover:scale-105"
+                />
+              </div>
               <div className="grid gap-3 p-4">
                 <div className="flex items-start justify-between gap-3">
                   <div>
