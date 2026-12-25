@@ -23,6 +23,7 @@ const addTable = async (req, res) => {
             tableNumber,
             capacity
         })
+        emitTableEvent(table);
         return res.status(201).json({ data: { table } })
     } catch (error) {
         return res.status(500).json(error.message)

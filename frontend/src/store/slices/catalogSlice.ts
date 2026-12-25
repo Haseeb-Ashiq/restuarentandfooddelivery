@@ -272,5 +272,5 @@ const catalogSlice = createSlice({
   },
 })
 
-export const { clearCatalogError, applyLiveTable } = catalogSlice.actions
+export const { clearCatalogError, applyLiveTable, applyLiveTables, removeLiveTable } = catalogSlice.actions
 export default catalogSlice.reducer

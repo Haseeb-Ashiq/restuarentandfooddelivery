@@ -119,10 +119,18 @@ export function HomePage() {
   )
 }
 
+function menuHref(category: string, query: string) {
+  const params = new URLSearchParams()
+  if (category !== 'all') params.set('category', category)
+  if (query.trim()) params.set('q', query)
+  const search = params.toString()
+  return search ? `/menu?${search}` : '/menu'
+}
+
 export function MenuPage() {
   const dispatch = useAppDispatch()
-  const { menus, categories, error } = useAppSelector((state) => state.catalog)
-  const [params] = useSearchParams()
+  const { menus, categories, error, status } = useAppSelector((state) => state.catalog)
+  const [params, setParams] = useSearchParams()
   const filter = params.get('category') ?? 'all'
   const query = params.get('q') ?? ''
 
@@ -131,11 +139,19 @@ export function MenuPage() {
   }, [dispatch, menus.length])
 
   const names = new Map(categories.map((category) => [category._id, category.name]))
+  const needle = query.trim().toLowerCase()
   const visible = menus.filter((item) => {
     const matchesCategory = filter === 'all' || categoryId(item.category) === filter
-    const haystack = `${item.name} ${item.description ?? ''}`.toLowerCase()
-    return matchesCategory && haystack.includes(query.toLowerCase())
+    const haystack = `${item.name} ${item.description ?? ''} ${names.get(categoryId(item.category)) ?? ''}`.toLowerCase()
+    return matchesCategory && haystack.includes(needle)
   })
+
+  function updateQuery(next: string) {
+    const nextParams = new URLSearchParams(params)
+    if (next) nextParams.set('q', next)
+    else nextParams.delete('q')
+    setParams(nextParams, { replace: true })
+  }
 
   return (
     <div className={page}>
@@ -144,24 +160,30 @@ export function MenuPage() {
           <p className={kicker}>The card</p>
           <h2 className={title}>What the kitchen is cooking</h2>
         </div>
-        <form action="/menu">
-          <input className={`${control} max-w-60`} name="q" defaultValue={query} placeholder="Search dishes" />
-        </form>
+        <input
+          className={`${control} max-w-60`}
+          value={query}
+          onChange={(event) => updateQuery(event.target.value)}
+          placeholder="Search dishes"
+          aria-label="Search dishes"
+        />
       </div>
       <div className="mb-4 flex flex-wrap gap-2">
-        <Link className={chip(filter === 'all')} to="/menu">All</Link>
+        <Link className={chip(filter === 'all')} to={menuHref('all', query)}>All</Link>
         {categories.map((category) => (
           <Link
             key={category._id}
             className={chip(filter === category._id)}
-            to={`/menu?category=${category._id}`}
+            to={menuHref(category._id, query)}
           >
             {category.name}
           </Link>
         ))}
       </div>
       {error && <p className={alert}>{error}</p>}
-      {visible.length === 0 ? (
+      {status === 'loading' && menus.length === 0 ? (
+        <p className={empty}>Setting the table…</p>
+      ) : visible.length === 0 ? (
         <p className={empty}>Nothing matches that yet.</p>
       ) : (
         <div className={grid}>

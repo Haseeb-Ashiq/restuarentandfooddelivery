@@ -138,5 +138,5 @@ const ordersSlice = createSlice({
   },
 })
 
-export const { clearOrderError, applyLiveOrder } = ordersSlice.actions
+export const { clearOrderError, applyLiveOrder, removeLiveOrder } = ordersSlice.actions
 export default ordersSlice.reducer
