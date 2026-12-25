@@ -1,20 +1,34 @@
 import axios from 'axios'
 
 const STAFF_KEY = 'rf_staff'
+const CUSTOMER_KEY = 'rf_customer'
+
+function readToken(key: string) {
+  const raw = localStorage.getItem(key)
+  if (!raw) return ''
+  try {
+    return (JSON.parse(raw) as { token?: string }).token ?? ''
+  } catch {
+    localStorage.removeItem(key)
+    return ''
+  }
+}
+
+function usesCustomerAuth(url = '') {
+  return (
+    url.includes('/api/v1/customer/get-customer/') ||
+    url.includes('/api/v1/customer/update-customer/') ||
+    url.includes('/api/v1/customer/messages')
+  )
+}
 
 export const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || 'http://localhost:5000',
 })
 
 api.interceptors.request.use((config) => {
-  const raw = localStorage.getItem(STAFF_KEY)
-  if (!raw) return config
-  try {
-    const token = (JSON.parse(raw) as { token?: string }).token
-    if (token) config.headers.Authorization = `Bearer ${token}`
-  } catch {
-    localStorage.removeItem(STAFF_KEY)
-  }
+  const token = usesCustomerAuth(config.url) ? readToken(CUSTOMER_KEY) : readToken(STAFF_KEY)
+  if (token) config.headers.Authorization = `Bearer ${token}`
   return config
 })
 

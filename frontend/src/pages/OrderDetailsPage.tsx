@@ -9,6 +9,7 @@ import { isActiveOrder, normalizeStatus } from '../lib/orderFlow'
 import { formatAddress, money, refName, when } from '../lib/format'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { loadCatalog } from '../store/slices/catalogSlice'
+import { guestPaths } from '../lib/guestPaths'
 import type { Order } from '../types'
 import { alert, btnGhost, btnSmall, empty, kicker, muted, page, panel, pill, stack, title } from '../ui'
 
@@ -20,6 +21,7 @@ export function OrderDetailsPage() {
   const { id } = useParams()
   const dispatch = useAppDispatch()
   const customer = useAppSelector((state) => state.auth.customer)
+  const paths = guestPaths(Boolean(customer))
   const live = useAppSelector((state) => state.orders.orders.find((order) => order._id === id) ?? state.orders.lastPlaced)
   const [order, setOrder] = useState<Order | null>(live && live._id === id ? live : null)
   const [error, setError] = useState<string | null>(null)
@@ -69,7 +71,7 @@ export function OrderDetailsPage() {
           <p className={kicker}>Tickets</p>
           <h2 className={title}>Order details</h2>
         </div>
-        <Link className={`${btnGhost} ${btnSmall}`} to="/orders">
+        <Link className={`${btnGhost} ${btnSmall}`} to={paths.orders}>
           Back to orders
         </Link>
       </div>

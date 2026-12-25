@@ -1,13 +1,36 @@
 const express = require('express');
+const fs = require('fs');
+const path = require('path');
+const multer = require('multer');
 const { authMiddleware } = require('../middlewares/auth.middleware');
-const { deleteCustomer, updateCustomer, getCustomer, getCustomers, login, register } = require('../controllers/customer.controller');
+const { customerAuthMiddleware } = require('../middlewares/customer.auth.middleware');
+const { deleteCustomer, updateCustomer, getCustomer, getCustomers, login, register, getCustomerMessages, addCustomerMessage } = require('../controllers/customer.controller');
+
+const uploadDir = path.join(__dirname, '../uploads');
+if (!fs.existsSync(uploadDir)) {
+    fs.mkdirSync(uploadDir, { recursive: true });
+}
+const storage = multer.diskStorage({
+    destination: function (req, file, cb) {
+        cb(null, uploadDir);
+    },
+    filename: function (req, file, cb) {
+        cb(null, file.filename + '-' + Date.now() + '-' + file.originalname);
+    }
+});
+const upload = multer({
+    storage: storage,
+    limits: { fileSize: 5 * 1024 * 1024 * 1024 }
+});
 
 customerRouter = express.Router();
 
 customerRouter.post('/register', register);
 customerRouter.post('/customer-login',login);
 customerRouter.get('/get-customers', getCustomers);
-customerRouter.get('/get-customer/:id', authMiddleware, getCustomer);
-customerRouter.patch('/update-customer/:id', authMiddleware, updateCustomer);
+customerRouter.get('/messages', customerAuthMiddleware, getCustomerMessages);
+customerRouter.post('/messages', customerAuthMiddleware, addCustomerMessage);
+customerRouter.get('/get-customer/:id', customerAuthMiddleware, getCustomer);
+customerRouter.patch('/update-customer/:id', customerAuthMiddleware, upload.single('image'), updateCustomer);
 customerRouter.delete('/delete-customer/:id', authMiddleware, deleteCustomer);
 module.exports = customerRouter;

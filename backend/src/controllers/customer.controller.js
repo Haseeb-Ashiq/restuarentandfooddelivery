@@ -1,4 +1,5 @@
 const customerModels = require("../models/customer.models");
+const customerMessageModels = require("../models/customerMessage.models");
 const bcrypt = require('bcryptjs');
 const { JwtSign } = require("../utils/util");
 const isUserExist=async (params)=>{
@@ -74,7 +75,11 @@ const getCustomers = async (req, res) => {
 
 const getCustomer = async (req, res) => {
     try {
-        const customer = await customerModels.findById(req.params.id).select('-password').exec()
+        if (req._customer && String(req._customer._id) !== String(req.params.id)) {
+            return res.status(403).json({ message: 'You can only open your own guest profile.' })
+        }
+        const customer = await customerModels.findById(req.params.id).select('-password -token').exec()
+        if (!customer) return res.status(404).json({ message: 'Guest not found.' })
         return res.status(200).json({ data: { customer } })
     } catch (error) {
         return res.status(500).json(error.message)
@@ -84,8 +89,20 @@ const getCustomer = async (req, res) => {
 const updateCustomer = async (req, res) => {
     try {
         const id = req.params.id;
-        if (!isUserExist({ _id: id })) throw new Error("User not found.")
-        const updatedCustomer = await customerModels.findByIdAndUpdate(id, { ...req.body }, { new: true }).exec();
+        if (req._customer && String(req._customer._id) !== String(id)) {
+            return res.status(403).json({ message: 'You can only update your own guest profile.' })
+        }
+        const existing = await customerModels.findById(id).exec();
+        if (!existing) return res.status(404).json({ message: "Guest not found." })
+        const updates = {};
+        if (typeof req.body.name === "string" && req.body.name.trim()) updates.name = req.body.name.trim();
+        if (typeof req.body.phone === "string" && req.body.phone.trim()) updates.phone = req.body.phone.trim();
+        if (typeof req.body.email === "string") updates.email = req.body.email.trim();
+        if (typeof req.body.notes === "string") updates.notes = req.body.notes;
+        if (req.file) {
+            updates.image = { name: req.file.originalname, url: `localhost:5000/public/${req.file.filename}` };
+        }
+        const updatedCustomer = await customerModels.findByIdAndUpdate(id, updates, { new: true }).select('-password -token').exec();
         return res.status(200).json({ data: { updatedCustomer } })
     } catch (error) {
         return res.status(500).json(error.message)
@@ -102,4 +119,28 @@ const deleteCustomer = async (req, res) => {
     }
 }
 
-module.exports = { register, getCustomers, getCustomer, updateCustomer, deleteCustomer, login }
+const getCustomerMessages = async (req, res) => {
+    try {
+        const messages = await customerMessageModels.find({ customer: req._customer._id }).sort({ createdAt: 1 }).exec();
+        return res.status(200).json({ data: { messages } })
+    } catch (error) {
+        return res.status(500).json({ message: error.message })
+    }
+}
+
+const addCustomerMessage = async (req, res) => {
+    try {
+        const body = typeof req.body.body === 'string' ? req.body.body.trim() : '';
+        if (!body) return res.status(400).json({ message: 'Write a message before sending.' })
+        const message = await customerMessageModels.create({
+            customer: req._customer._id,
+            body,
+            from: 'guest',
+        })
+        return res.status(201).json({ data: { message } })
+    } catch (error) {
+        return res.status(500).json({ message: error.message })
+    }
+}
+
+module.exports = { register, getCustomers, getCustomer, updateCustomer, deleteCustomer, login, getCustomerMessages, addCustomerMessage }

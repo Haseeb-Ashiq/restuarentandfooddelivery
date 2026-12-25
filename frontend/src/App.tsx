@@ -1,5 +1,7 @@
-import { Navigate, Route, Routes } from 'react-router-dom'
-import { RequireArea, RequireStaff, SiteLayout, StaffLayout } from './components/Layout'
+import type { ReactNode } from 'react'
+import { Navigate, Route, Routes, useParams } from 'react-router-dom'
+import { GuestLayout, RequireArea, RequireGuest, RequireStaff, SiteLayout, StaffLayout } from './components/Layout'
+import { useAppSelector } from './store/hooks'
 import { OrderLive } from './components/OrderLive'
 import { AccountPage, CustomerLoginPage, OrdersPage, RegisterPage } from './pages/AccountPages'
 import { OrderDetailsPage } from './pages/OrderDetailsPage'
@@ -19,6 +21,21 @@ import { StaffOrderDetailsPage } from './pages/StaffOrderDetailsPage'
 import { StaffTicketPage } from './pages/StaffTicketPage'
 import { TeamPage } from './pages/TeamPage'
 import { TeamProfilePage } from './pages/TeamProfilePage'
+import { GuestDashboardPage, GuestMessagesPage, GuestNotificationsPage, GuestProfilePage } from './pages/GuestPages'
+
+function SignedInGuest({ to, children }: { to: string; children: ReactNode }) {
+  const customer = useAppSelector((state) => state.auth.customer)
+  if (customer?.token) return <Navigate to={to} replace />
+
+  return children
+}
+
+function SignedInGuestOrder() {
+  const customer = useAppSelector((state) => state.auth.customer)
+  const { id } = useParams()
+  if (customer?.token && id) return <Navigate to={`/guest/orders/${id}`} replace />
+  return <OrderDetailsPage />
+}
 
 export default function App() {
   return (
@@ -28,13 +45,30 @@ export default function App() {
       <Route element={<SiteLayout />}>
         <Route index element={<HomePage />} />
         <Route path="menu" element={<MenuPage />} />
-        <Route path="cart" element={<CartPage />} />
-        <Route path="checkout" element={<CheckoutPage />} />
-        <Route path="orders" element={<OrdersPage />} />
-        <Route path="orders/:id" element={<OrderDetailsPage />} />
-        <Route path="account" element={<AccountPage />} />
+        <Route path="cart" element={<SignedInGuest to="/guest/cart"><CartPage /></SignedInGuest>} />
+        <Route path="checkout" element={<SignedInGuest to="/guest/checkout"><CheckoutPage /></SignedInGuest>} />
+        <Route path="orders" element={<SignedInGuest to="/guest/orders"><OrdersPage /></SignedInGuest>} />
+        <Route path="orders/:id" element={<SignedInGuestOrder />} />
+        <Route path="account" element={<SignedInGuest to="/guest/profile"><AccountPage /></SignedInGuest>} />
         <Route path="login" element={<CustomerLoginPage />} />
         <Route path="register" element={<RegisterPage />} />
+      </Route>
+      <Route
+        path="guest"
+        element={
+          <RequireGuest>
+            <GuestLayout />
+          </RequireGuest>
+        }
+      >
+        <Route index element={<GuestDashboardPage />} />
+        <Route path="orders" element={<OrdersPage />} />
+        <Route path="orders/:id" element={<OrderDetailsPage />} />
+        <Route path="cart" element={<CartPage />} />
+        <Route path="checkout" element={<CheckoutPage />} />
+        <Route path="profile" element={<GuestProfilePage />} />
+        <Route path="messages" element={<GuestMessagesPage />} />
+        <Route path="notifications" element={<GuestNotificationsPage />} />
       </Route>
       <Route path="staff/login" element={<StaffLoginPage />} />
       <Route

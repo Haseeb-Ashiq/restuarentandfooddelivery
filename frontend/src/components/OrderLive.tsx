@@ -3,6 +3,7 @@ import { socket } from '../lib/socket'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { applyLiveTable, loadCatalog, removeLiveTable } from '../store/slices/catalogSlice'
 import { applyLiveOrder } from '../store/slices/ordersSlice'
+import { pushGuestOrderNote } from '../lib/guestNotes'
 import type { DiningTable, Order } from '../types'
 
 export function OrderLive() {
@@ -14,6 +15,7 @@ export function OrderLive() {
   useEffect(() => {
     const onOrder = (order: Order) => {
       if (order?._id) dispatch(applyLiveOrder(order))
+      if (customer?._id && order?._id) pushGuestOrderNote(customer._id, order)
       void dispatch(loadCatalog())
     }
 

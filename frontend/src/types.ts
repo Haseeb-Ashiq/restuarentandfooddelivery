@@ -33,8 +33,28 @@ export interface Customer {
   email?: string
   loyaltyPoints?: number
   notes?: string
+  image?: { name?: string; url?: string }
   token?: string
   createdAt?: string
+}
+
+export interface GuestMessage {
+  _id: string
+  customer: string
+  body: string
+  from: 'guest' | 'house'
+  createdAt?: string
+}
+
+export interface GuestNotification {
+  id: string
+  orderId: string
+  orderNumber: string
+  status: string
+  title: string
+  body: string
+  at: string
+  read: boolean
 }
 
 export interface Category {

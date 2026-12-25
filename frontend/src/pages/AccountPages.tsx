@@ -11,6 +11,7 @@ import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { clearAuthError, signInCustomer } from '../store/slices/authSlice'
 import { loadCatalog } from '../store/slices/catalogSlice'
 import { loadOrders } from '../store/slices/ordersSlice'
+import { guestPaths } from '../lib/guestPaths'
 import { alert, btn, empty, kicker, muted, narrow, ok, page, panel, pill, stack, title } from '../ui'
 
 function nextPath(value: string | null, fallback: string) {
@@ -22,7 +23,7 @@ export function CustomerLoginPage() {
   const dispatch = useAppDispatch()
   const navigate = useNavigate()
   const [params] = useSearchParams()
-  const next = nextPath(params.get('next'), '/orders')
+  const next = nextPath(params.get('next'), '/guest')
   const { status, error } = useAppSelector((state) => state.auth)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -58,7 +59,7 @@ export function RegisterPage() {
   const dispatch = useAppDispatch()
   const navigate = useNavigate()
   const [params] = useSearchParams()
-  const next = nextPath(params.get('next'), '/menu')
+  const next = nextPath(params.get('next'), '/guest')
   const [form, setForm] = useState({ name: '', email: '', phone: '', password: '' })
   const [error, setError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
@@ -125,7 +126,7 @@ export function AccountPage() {
         <p><span className={muted}>Email</span><br />{customer.email || '—'}</p>
         <p><span className={muted}>Phone</span><br />{customer.phone || '—'}</p>
         <p><span className={muted}>Loyalty points</span><br />{customer.loyaltyPoints ?? 0}</p>
-        <Link to="/orders">Your tickets</Link>
+        <Link to="/guest">Open dashboard</Link>
       </div>
     </div>
   )
@@ -135,6 +136,7 @@ export function OrdersPage() {
   const dispatch = useAppDispatch()
   const customer = useAppSelector((state) => state.auth.customer)
   const { orders, status, error, lastPlaced } = useAppSelector((state) => state.orders)
+  const paths = guestPaths(Boolean(customer))
 
   useEffect(() => {
     void dispatch(loadCatalog())
@@ -175,7 +177,7 @@ export function OrdersPage() {
             <OrderItems items={order.items} />
             <div className="flex items-center justify-between gap-3">
               <strong>{money(order.subtotal)}</strong>
-              <Link className="text-sm" to={`/orders/${order._id}`}>
+              <Link className="text-sm" to={paths.order(order._id)}>
                 View details
               </Link>
             </div>

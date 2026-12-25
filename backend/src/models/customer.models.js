@@ -8,7 +8,8 @@ const customerSchema = new mongoose.Schema({
     password:{type:String},
     loyaltyPoints: { type: Number, default: 0 },
     token:{type:String},
-    notes: { type: String }
+    notes: { type: String },
+    image: { name: { type: String }, url: { type: String } },
 }, { timestamps: true });
 
 module.exports = mongoose.model('Customer', customerSchema);

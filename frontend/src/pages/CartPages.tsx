@@ -9,12 +9,15 @@ import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { clearCart, removeFromCart, setNote, setQuantity } from '../store/slices/cartSlice'
 import { loadCatalog } from '../store/slices/catalogSlice'
 import { clearOrderError, submitOrder } from '../store/slices/ordersSlice'
+import { guestPaths } from '../lib/guestPaths'
 import type { OrderType } from '../types'
 import { alert, btn, btnDanger, btnGhost, control, empty, kicker, muted, page, panel, split, stack, title } from '../ui'
 
 export function CartPage() {
   const items = useAppSelector((state) => state.cart.items)
+  const customer = useAppSelector((state) => state.auth.customer)
   const dispatch = useAppDispatch()
+  const paths = guestPaths(Boolean(customer))
   const total = items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0)
 
   return (
@@ -63,7 +66,7 @@ export function CartPage() {
           <aside className={`${panel} ${stack}`}>
             <h3 className="font-serif text-3xl font-medium">{money(total)}</h3>
             <p className={muted}>{items.reduce((sum, item) => sum + item.quantity, 0)} plates</p>
-            <Link className={btn} to="/checkout">Checkout</Link>
+            <Link className={btn} to={paths.checkout}>Checkout</Link>
             <button className={btnGhost} onClick={() => dispatch(clearCart())}>Clear cart</button>
           </aside>
         </div>
@@ -77,6 +80,7 @@ export function CheckoutPage() {
   const tables = useAppSelector((state) => state.catalog.tables)
   const catalogStatus = useAppSelector((state) => state.catalog.status)
   const customer = useAppSelector((state) => state.auth.customer)
+  const paths = guestPaths(Boolean(customer))
   const { placing, error } = useAppSelector((state) => state.orders)
   const dispatch = useAppDispatch()
   const navigate = useNavigate()
@@ -121,7 +125,7 @@ export function CheckoutPage() {
     if (submitOrder.fulfilled.match(result)) {
       dispatch(clearCart())
       void dispatch(loadCatalog())
-      navigate(`/orders/${result.payload._id}`)
+      navigate(paths.order(result.payload._id))
     }
   }
 
@@ -140,8 +144,8 @@ export function CheckoutPage() {
         <h2 className={title}>Sign in to place this order</h2>
         <div className={`${panel} ${stack} mt-4 max-w-lg`}>
           <p>Only a registered guest can place an order online. Sign in or create a profile, then return to checkout with your address.</p>
-          <Link className={btn} to="/login?next=/checkout">Sign in</Link>
-          <Link to="/register?next=/checkout">Create a guest profile</Link>
+          <Link className={btn} to="/login?next=/guest/checkout">Sign in</Link>
+          <Link to="/register?next=/guest/checkout">Create a guest profile</Link>
         </div>
       </div>
     )

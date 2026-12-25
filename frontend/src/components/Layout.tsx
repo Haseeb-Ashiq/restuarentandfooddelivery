@@ -4,6 +4,9 @@ import { NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-route
 import { canAccess, isStaffRole, roleLabel } from '../lib/roles'
 import type { StaffArea } from '../lib/roles'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
+import { mediaUrl } from '../lib/format'
+import { unreadGuestNotes } from '../lib/guestNotes'
+import { guestPaths } from '../lib/guestPaths'
 import { logoutCustomer, logoutStaff } from '../store/slices/authSlice'
 import { alert, btnGhost, btnSmall, title } from '../ui'
 
@@ -24,6 +27,8 @@ export function SiteLayout() {
   const customer = useAppSelector((state) => state.auth.customer)
   const dispatch = useAppDispatch()
   const navigate = useNavigate()
+  const signedIn = Boolean(customer?.token)
+  const paths = guestPaths(signedIn)
 
   return (
     <>
@@ -34,8 +39,9 @@ export function SiteLayout() {
         </NavLink>
         <nav className={nav}>
           <NavLink to="/menu" className={navLink}>Menu</NavLink>
-          <NavLink to="/orders" className={navLink}>Orders</NavLink>
-          <NavLink to="/cart" className={`relative ${navLink}`}>
+          {signedIn && <NavLink to="/guest" className={navLink}>Dashboard</NavLink>}
+          <NavLink to={paths.orders} className={navLink}>Orders</NavLink>
+          <NavLink to={paths.cart} className={`relative ${navLink}`}>
             Cart
             {cartCount > 0 && (
               <span className="absolute -top-2 -right-3 grid h-4 min-w-4 place-items-center rounded-full bg-ember px-1 text-[0.72rem] text-white">
@@ -43,9 +49,9 @@ export function SiteLayout() {
               </span>
             )}
           </NavLink>
-          {customer ? (
+          {signedIn && customer ? (
             <>
-              <NavLink to="/account" className={navLink}>{customer.name}</NavLink>
+              <NavLink to={paths.profile} className={navLink}>{customer.name}</NavLink>
               <button
                 className={ghostOnDark}
                 onClick={() => {
@@ -281,6 +287,229 @@ export function StaffLayout() {
       </div>
     </div>
   )
+}
+
+const GUEST_SIDEBAR_KEY = 'rf_guest_sidebar'
+
+type GuestArea = 'dashboard' | 'orders' | 'carts' | 'profile' | 'message' | 'notification'
+
+function GuestNavIcon({ area }: { area: GuestArea }) {
+  const common = { viewBox: '0 0 24 24', className: 'size-5 shrink-0', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, 'aria-hidden': true as const }
+  if (area === 'dashboard') {
+    return (
+      <svg {...common}>
+        <path d="M4 10.5 12 4l8 6.5V20H4v-9.5Z" />
+        <path d="M10 20v-6h4v6" />
+      </svg>
+    )
+  }
+  if (area === 'orders') {
+    return (
+      <svg {...common}>
+        <path d="M7 4h10l1 4H6l1-4Z" />
+        <path d="M6 8h12v12H6z" />
+      </svg>
+    )
+  }
+  if (area === 'carts') {
+    return (
+      <svg {...common}>
+        <path d="M5 6h15l-1.4 8.2a2 2 0 0 1-2 1.6H9.2a2 2 0 0 1-2-1.6L5.5 6" />
+        <path d="M5 6 4 3H2" />
+        <circle cx="9.5" cy="19.5" r="1.2" />
+        <circle cx="16.5" cy="19.5" r="1.2" />
+      </svg>
+    )
+  }
+  if (area === 'profile') {
+    return (
+      <svg {...common}>
+        <circle cx="12" cy="8" r="3" />
+        <path d="M5.5 19c1.2-3.2 3.5-4.8 6.5-4.8S17.3 15.8 18.5 19" />
+      </svg>
+    )
+  }
+  if (area === 'message') {
+    return (
+      <svg {...common}>
+        <path d="M5 6h14v10H8l-3 3V6Z" />
+      </svg>
+    )
+  }
+  return (
+    <svg {...common}>
+      <path d="M6 9a6 6 0 1 1 12 0c0 4 1.5 5.5 1.5 5.5H4.5S6 13 6 9Z" />
+      <path d="M10 18.5a2 2 0 0 0 4 0" />
+    </svg>
+  )
+}
+
+function GuestAvatar({ name, url }: { name: string; url?: string }) {
+  const photo = mediaUrl(url)
+  if (!photo) {
+    return (
+      <span className="grid size-8 place-items-center rounded-full bg-[#efe2d0] font-serif text-sm text-ink">
+        {name.slice(0, 1)}
+      </span>
+    )
+  }
+  return <img className="size-8 rounded-full object-cover" src={photo} alt="" />
+}
+
+export function GuestLayout() {
+  const customer = useAppSelector((state) => state.auth.customer)
+  const cartCount = useAppSelector((state) =>
+    state.cart.items.reduce((sum, item) => sum + item.quantity, 0),
+  )
+  const dispatch = useAppDispatch()
+  const navigate = useNavigate()
+  const location = useLocation()
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem(GUEST_SIDEBAR_KEY) === 'collapsed')
+  const [mobileOpen, setMobileOpen] = useState(false)
+  const [desktop, setDesktop] = useState(() => window.matchMedia('(min-width: 1024px)').matches)
+  const [unread, setUnread] = useState(() => (customer?._id ? unreadGuestNotes(customer._id) : 0))
+  const links: [string, string, GuestArea][] = [
+    ['/guest', 'Dashboard', 'dashboard'],
+    ['/guest/orders', 'Orders', 'orders'],
+    ['/guest/cart', 'Carts', 'carts'],
+    ['/guest/profile', 'Profile', 'profile'],
+    ['/guest/messages', 'Message', 'message'],
+    ['/guest/notifications', 'Notification', 'notification'],
+  ]
+  const labelsVisible = desktop ? !collapsed : true
+  const sidebarOpen = desktop ? !collapsed : mobileOpen
+
+  useEffect(() => {
+    setMobileOpen(false)
+  }, [location.pathname])
+
+  useEffect(() => {
+    const media = window.matchMedia('(min-width: 1024px)')
+    const sync = () => setDesktop(media.matches)
+    sync()
+    media.addEventListener('change', sync)
+    return () => media.removeEventListener('change', sync)
+  }, [])
+
+  useEffect(() => {
+    const sync = () => setUnread(customer?._id ? unreadGuestNotes(customer._id) : 0)
+    sync()
+    window.addEventListener('rf-guest-notes', sync)
+    window.addEventListener('storage', sync)
+    return () => {
+      window.removeEventListener('rf-guest-notes', sync)
+      window.removeEventListener('storage', sync)
+    }
+  }, [customer?._id])
+
+  function toggleSidebar() {
+    if (window.matchMedia('(min-width: 1024px)').matches) {
+      setCollapsed((current) => {
+        const next = !current
+        localStorage.setItem(GUEST_SIDEBAR_KEY, next ? 'collapsed' : 'open')
+        return next
+      })
+      return
+    }
+    setMobileOpen((current) => !current)
+  }
+
+  return (
+    <div className="flex h-dvh flex-col overflow-hidden">
+      <header className={`${header} shrink-0`}>
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            className="grid size-10 place-items-center rounded-full border border-[#f6efe4]/40 text-[#f6efe4]"
+            aria-label={desktop ? (collapsed ? 'Expand sidebar' : 'Collapse sidebar') : mobileOpen ? 'Close sidebar' : 'Open sidebar'}
+            aria-expanded={sidebarOpen}
+            onClick={toggleSidebar}
+          >
+            <MenuToggleIcon />
+          </button>
+          <NavLink to="/" className={brand}>
+            <span className={mark} />
+            Rue & Ember
+          </NavLink>
+        </div>
+        <div className={nav}>
+          <NavLink to="/menu" className={navLink}>Menu</NavLink>
+          {customer && (
+            <span className="hidden items-center gap-2 text-[#f6efe4]/80 sm:flex">
+              <GuestAvatar name={customer.name} url={customer.image?.url} />
+              {customer.name}
+            </span>
+          )}
+          <button
+            className={ghostOnDark}
+            onClick={() => {
+              dispatch(logoutCustomer())
+              navigate('/')
+            }}
+          >
+            Sign out
+          </button>
+        </div>
+      </header>
+      <div className="relative flex min-h-0 flex-1">
+        {mobileOpen && (
+          <button
+            type="button"
+            className="absolute inset-0 z-10 bg-ink/45 lg:hidden"
+            aria-label="Close sidebar"
+            onClick={() => setMobileOpen(false)}
+          />
+        )}
+        <aside
+          className={`absolute inset-y-0 left-0 z-20 flex flex-col gap-1 overflow-auto bg-[#241c18] p-3 text-[#f4ece3] transition-[width,transform] lg:static lg:translate-x-0 ${
+            mobileOpen ? 'translate-x-0' : '-translate-x-full'
+          } ${collapsed ? 'w-[220px] lg:w-[76px]' : 'w-[220px]'}`}
+        >
+          {links.map(([to, label, area]) => (
+            <NavLink
+              key={to}
+              to={to}
+              end={to === '/guest'}
+              title={label}
+              aria-label={label}
+              className={({ isActive }) =>
+                `flex items-center gap-3 rounded-xl px-3 py-2 ${
+                  labelsVisible ? '' : 'justify-center px-0'
+                } ${isActive ? 'bg-white/10 opacity-100' : 'opacity-80 hover:bg-white/10 hover:opacity-100'}`
+              }
+            >
+              <span className="relative">
+                <GuestNavIcon area={area} />
+                {area === 'carts' && cartCount > 0 && (
+                  <span className="absolute -top-1.5 -right-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-ember px-1 text-[0.65rem] text-white">
+                    {cartCount}
+                  </span>
+                )}
+                {area === 'notification' && unread > 0 && (
+                  <span className="absolute -top-1.5 -right-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-ember px-1 text-[0.65rem] text-white">
+                    {unread}
+                  </span>
+                )}
+              </span>
+              {labelsVisible && <span>{label}</span>}
+            </NavLink>
+          ))}
+        </aside>
+        <main className="min-h-0 min-w-0 flex-1 overflow-auto px-6 py-6 pb-12">
+          <Outlet />
+        </main>
+      </div>
+    </div>
+  )
+}
+
+export function RequireGuest({ children }: { children: ReactNode }) {
+  const customer = useAppSelector((state) => state.auth.customer)
+  const location = useLocation()
+  if (!customer?.token) {
+    return <Navigate to={`/login?next=${encodeURIComponent(location.pathname)}`} replace />
+  }
+  return children
 }
 
 export function RequireStaff({ children }: { children: ReactNode }) {
