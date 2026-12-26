@@ -1,123 +1,16 @@
 const mongoose = require("mongoose");
 const orderModels = require("../models/order.models");
-const customerModels = require("../models/customer.models");
 const userModels = require("../models/user.models");
-const tableModels = require("../models/table.models");
-const { v4 } = require('uuid');
 const redisClient = require("../utils/redis");
-const { emitOrderEvent, emitTableEvent } = require("../utils/socket");
+const { runOrderJob, listDeadLetterJobs, retryDeadLetterJob } = require("../queues/order.queue");
 
-const DELIVERY_STATUSES = ['pending', 'preparing', 'dispatch', 'delivered', 'completed', 'cancelled'];
-const SERVICE_STATUSES = ['pending', 'preparing', 'ready', 'served', 'completed', 'cancelled'];
 const ORDER_STATUSES = ['pending', 'preparing', 'ready', 'served', 'dispatch', 'delivered', 'completed', 'cancelled'];
 const ORDER_TYPES = ['dine-in', 'takeaway', 'delivery'];
-const OPEN_ORDER_STATUSES = ['pending', 'preparing', 'ready', 'served', 'dispatch', 'delivered'];
 
-function statusesFor(orderType) {
-    return orderType === 'delivery' ? DELIVERY_STATUSES : SERVICE_STATUSES;
-}
-
-async function clearOrderCache() {
-    const keys = await redisClient.keys('orders:*');
-    if (keys.length > 0) {
-        await redisClient.del(...keys);
-    }
-}
-
-async function occupyTable(tableId) {
-    if (!tableId || !mongoose.Types.ObjectId.isValid(tableId)) {
-        const error = new Error('Choose a valid table for this dine-in order.');
-        error.status = 400;
-        throw error;
-    }
-    const table = await tableModels.findOneAndUpdate(
-        { _id: tableId, status: 'available' },
-        { status: 'occupied' },
-        { new: true }
-    ).exec();
-    if (!table) {
-        const existing = await tableModels.findById(tableId).exec();
-        const error = new Error(existing ? 'That table is already booked.' : 'Table not found.');
-        error.status = existing ? 409 : 404;
-        throw error;
-    }
-    emitTableEvent(table);
-    return table;
-}
-
-async function releaseTableIfIdle(tableId, exceptOrderId) {
-    if (!tableId) return null;
-    const openOrder = await orderModels.exists({
-        table: tableId,
-        status: { $in: OPEN_ORDER_STATUSES },
-        ...(exceptOrderId ? { _id: { $ne: exceptOrderId } } : {}),
-    });
-    if (openOrder) return null;
-    const table = await tableModels.findOneAndUpdate(
-        { _id: tableId, status: 'occupied' },
-        { status: 'available' },
-        { new: true }
-    ).exec();
-    if (table) emitTableEvent(table);
-    return table;
-}
 const addOrder = async (req, res) => {
     try {
-        const { items, customer, table, orderType, guestName, guestPhone, deliveryAddress } = req.body;
-
-        if (!Array.isArray(items) || items.length === 0) {
-            return res.status(400).json({ message: 'Add at least one dish before placing the order.' });
-        }
-
-        if (orderType === 'delivery') {
-            if (!customer) {
-                return res.status(401).json({ message: 'Sign in with a registered guest profile to place an online order.' });
-            }
-            const registered = await customerModels.findById(customer).select('_id name phone').exec().catch(() => null);
-            if (!registered) {
-                return res.status(401).json({ message: 'Sign in with a registered guest profile to place an online order.' });
-            }
-            if (!guestName?.trim() || !guestPhone?.trim() || !deliveryAddress?.line1?.trim() || !deliveryAddress?.city?.trim()) {
-                return res.status(400).json({ message: 'Delivery orders need a name, phone, street address, and city.' });
-            }
-        }
-
-        const bookedTableId = orderType === 'dine-in' ? table : undefined;
-        if (bookedTableId) await occupyTable(bookedTableId);
-
-        let order;
-        try {
-            order = await orderModels.create({
-                orderNumber: v4(),
-                customer,
-                table: bookedTableId,
-                orderType,
-                guestName: guestName?.trim(),
-                guestPhone: guestPhone?.trim(),
-                deliveryAddress: orderType === 'delivery' ? {
-                    line1: deliveryAddress.line1.trim(),
-                    area: deliveryAddress.area?.trim(),
-                    city: deliveryAddress.city.trim(),
-                    notes: deliveryAddress.notes?.trim(),
-                } : undefined,
-                items: items.map(item => ({ ...item, subtotal: item.unitPrice * item.quantity })),
-                subtotal: items.reduce((sum, item) => sum + (item?.unitPrice * item?.quantity), 0),
-                statusHistory: [{ status: 'pending', at: new Date() }],
-            })
-                .then(doc =>
-                    doc
-                        .populate([
-                            { path: 'customer', select: 'name email' },
-                            { path: 'table', select: 'tableNumber capacity status' }
-                        ]))
-        } catch (error) {
-            if (bookedTableId) await releaseTableIfIdle(bookedTableId);
-            throw error;
-        }
-
-        await clearOrderCache();
-        emitOrderEvent('order:created', order);
-        return res.status(201).json({ data: { order } })
+        const result = await runOrderJob('create', req.body);
+        return res.status(201).json({ data: { order: result.order } })
     } catch (error) {
         return res.status(error.status || 500).json({ message: error.message });
     }
@@ -202,46 +95,14 @@ const getOrders = async (req, res) => {
 
 const updateOrderStatus = async (req, res) => {
     try {
-        const { status, cancelReason } = req.body;
-        if (!ORDER_STATUSES.includes(status)) {
-            return res.status(400).json({ message: 'Invalid order status.' });
-        }
-
-        const current = await orderModels.findById(req.params.id).exec();
-        if (!current) return res.status(404).json({ message: 'Order not found.' });
-        if (!statusesFor(current.orderType).includes(status)) {
-            return res.status(400).json({
-                message: current.orderType === 'delivery'
-                    ? 'Delivery orders use pending, preparing, dispatch, delivered, completed, or cancelled.'
-                    : 'This order uses pending, preparing, ready, served, completed, or cancelled.',
-            });
-        }
-
-        const order = await orderModels.findByIdAndUpdate(
-            req.params.id,
-            {
-                status,
-                ...(status === 'cancelled' ? { cancelReason: cancelReason || 'Cancelled by staff' } : {}),
-                $push: { statusHistory: { status, at: new Date() } },
-            },
-            { new: true }
-        )
-            .populate([
-                { path: 'customer', select: 'name email' },
-                { path: 'table', select: 'tableNumber capacity status' }
-            ]);
-
-        if (!order) return res.status(404).json({ message: 'Order not found.' });
-
-        if (status === 'completed' || status === 'cancelled') {
-            await releaseTableIfIdle(order.table?._id || order.table, order._id);
-        }
-
-        await clearOrderCache();
-        emitOrderEvent('order:status', order);
-        return res.status(200).json({ data: { order } });
+        const result = await runOrderJob('status', {
+            id: req.params.id,
+            status: req.body.status,
+            cancelReason: req.body.cancelReason,
+        });
+        return res.status(200).json({ data: { order: result.order } });
     } catch (error) {
-        return res.status(500).json(error.message);
+        return res.status(error.status || 500).json({ message: error.message });
     }
 }
 
@@ -262,11 +123,10 @@ const getOrder = async (req, res) => {
 
 const deleteOrder = async (req, res) => {
     try {
-        const order = await orderModels.findByIdAndDelete(req.params.id).exec();
-        if (order?.table) await releaseTableIfIdle(order.table, order._id);
+        await runOrderJob('delete', { id: req.params.id });
         return res.status(201).json({ msg: 'order deleted.' })
     } catch (error) {
-        return res.status(500).json(error.message)
+        return res.status(error.status || 500).json({ message: error.message })
     }
 }
 
@@ -608,4 +468,35 @@ const getSalesReport = async (req, res) => {
 }
 
 
-module.exports = { addOrder, getOrders, getOrder, deleteOrder, updateOrderStatus, getSalesStats, getSalesReport }
+async function requireAdmin(req, res) {
+    const staff = await userModels.findById(req._user?._id).select('role').exec();
+    if (!staff || staff.role !== 'admin') {
+        res.status(403).json({ message: 'Only admin can manage dead letter orders.' });
+        return null;
+    }
+    return staff;
+}
+
+const getDeadLetterOrders = async (req, res) => {
+    try {
+        const staff = await requireAdmin(req, res);
+        if (!staff) return;
+        const jobs = await listDeadLetterJobs();
+        return res.status(200).json({ data: { jobs } });
+    } catch (error) {
+        return res.status(500).json({ message: error.message });
+    }
+}
+
+const retryDeadLetterOrder = async (req, res) => {
+    try {
+        const staff = await requireAdmin(req, res);
+        if (!staff) return;
+        const job = await retryDeadLetterJob(req.params.id);
+        return res.status(200).json({ data: { job } });
+    } catch (error) {
+        return res.status(error.status || 500).json({ message: error.message });
+    }
+}
+
+module.exports = { addOrder, getOrders, getOrder, deleteOrder, updateOrderStatus, getSalesStats, getSalesReport, getDeadLetterOrders, retryDeadLetterOrder }
