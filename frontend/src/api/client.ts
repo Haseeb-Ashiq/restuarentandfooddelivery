@@ -17,6 +17,8 @@ const apiErrorKeys: Record<string, MessageKey> = {
   'Password not correct.': 'passwordNotCorrect',
   'Order not found.': 'orderNotFoundApi',
   'Guest not found.': 'guestNotFound',
+  'Only staff can open a guest profile.': 'staffOnlyGuestProfile',
+  'Only admin and manager can open a guest profile.': 'staffOnlyGuestProfile',
   'Menu not found.': 'menuNotFound',
   'Catagory not found.': 'categoryNotFound',
   'Category not found.': 'categoryNotFound',

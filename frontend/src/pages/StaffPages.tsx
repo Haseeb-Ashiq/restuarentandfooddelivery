@@ -17,7 +17,6 @@ import {
   saveTable,
 } from '../store/slices/catalogSlice'
 import { confirmOrderStatus, loadOrders } from '../store/slices/ordersSlice'
-import { clearPeopleError, loadCustomers, removeCustomer } from '../store/slices/peopleSlice'
 import { canAccess, isStaffRole } from '../lib/roles'
 import { normalizeStatus, statusesFor } from '../lib/orderFlow'
 import { orderTypeLabel, roleCopyKey, roleLabelKey, statusLabel, useI18n } from '../i18n/LanguageContext'
@@ -431,52 +430,3 @@ export function StaffOrdersPage() {
   )
 }
 
-export function CustomersPage() {
-  const { t } = useI18n()
-  const dispatch = useAppDispatch()
-  const { customers, status, saving, busyId, error } = useAppSelector((state) => state.people)
-
-  useEffect(() => {
-    void dispatch(loadCustomers())
-  }, [dispatch])
-
-  return (
-    <div className={stack}>
-      <div>
-        <p className={kicker}>{t('book')}</p>
-        <h2 className={title}>{t('guests')}</h2>
-      </div>
-      {error && (
-        <p className={alert}>
-          {error} <button className={`${btnGhost} ${btnSmall}`} onClick={() => dispatch(clearPeopleError())}>{t('dismiss')}</button>
-        </p>
-      )}
-      {status === 'loading' && customers.length === 0 ? (
-        <PageSpinner label={t('loadingGuests')} />
-      ) : (
-      <div className={panel}>
-        <table className={sheet}>
-          <thead><tr><th>{t('name')}</th><th>{t('phone')}</th><th>{t('email')}</th><th>{t('points')}</th><th></th></tr></thead>
-          <tbody>
-            {customers.map((customer) => (
-              <tr key={customer._id}>
-                <td>{customer.name}</td>
-                <td>{customer.phone}</td>
-                <td>{customer.email}</td>
-                <td>{customer.loyaltyPoints ?? 0}</td>
-                <td>
-                  <button className={btnDanger} disabled={saving} onClick={() => dispatch(removeCustomer(customer._id))}>
-                    {busyId === customer._id ? <Spinner size="sm" /> : null}
-                    {t('delete')}
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      )}
-      <BusyOverlay show={saving} label={t('deletingGuest')} />
-    </div>
-  )
-}

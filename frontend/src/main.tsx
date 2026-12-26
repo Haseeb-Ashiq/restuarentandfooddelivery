@@ -5,9 +5,12 @@ import { BrowserRouter } from 'react-router-dom'
 import App from './App.tsx'
 import { store } from './store'
 import { LanguageProvider } from './i18n/LanguageContext'
+import { installDomGuard } from './lib/domGuard'
 import { setFormatLocale } from './lib/format'
 import { readStoredLanguage } from './i18n/LanguageContext'
 import './index.css'
+
+installDomGuard()
 
 setFormatLocale(readStoredLanguage())
 

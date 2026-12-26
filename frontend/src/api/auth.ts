@@ -87,6 +87,11 @@ export async function fetchCustomer(id: string) {
   return data.data.customer as Customer
 }
 
+export async function fetchStaffCustomer(id: string) {
+  const { data } = await api.get(`/api/v1/customer/staff-customer/${id}`)
+  return data.data.customer as Customer
+}
+
 export async function updateCustomer(
   id: string,
   body: { name?: string; phone?: string; email?: string; notes?: string },

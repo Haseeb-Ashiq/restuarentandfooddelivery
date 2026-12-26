@@ -4,7 +4,7 @@ const path = require('path');
 const multer = require('multer');
 const { authMiddleware } = require('../middlewares/auth.middleware');
 const { customerAuthMiddleware } = require('../middlewares/customer.auth.middleware');
-const { deleteCustomer, updateCustomer, getCustomer, getCustomers, login, register, getCustomerMessages, addCustomerMessage, getStaffMessageThreads, getStaffCustomerMessages, replyStaffCustomerMessage } = require('../controllers/customer.controller');
+const { deleteCustomer, updateCustomer, getCustomer, getStaffCustomer, getCustomers, login, register, getCustomerMessages, addCustomerMessage, getStaffMessageThreads, getStaffCustomerMessages, replyStaffCustomerMessage } = require('../controllers/customer.controller');
 
 const uploadDir = path.join(__dirname, '../uploads');
 if (!fs.existsSync(uploadDir)) {
@@ -32,6 +32,7 @@ customerRouter.get('/messages', customerAuthMiddleware, getCustomerMessages);
 customerRouter.post('/messages', customerAuthMiddleware, addCustomerMessage);
 customerRouter.get('/staff-messages', authMiddleware, getStaffMessageThreads);
 customerRouter.get('/staff-messages/:customerId', authMiddleware, getStaffCustomerMessages);
+customerRouter.get('/staff-customer/:id', authMiddleware, getStaffCustomer);
 customerRouter.post('/staff-messages/:customerId', authMiddleware, replyStaffCustomerMessage);
 customerRouter.get('/get-customer/:id', customerAuthMiddleware, getCustomer);
 customerRouter.patch('/update-customer/:id', customerAuthMiddleware, upload.single('image'), updateCustomer);

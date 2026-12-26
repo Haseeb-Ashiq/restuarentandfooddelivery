@@ -96,7 +96,7 @@ export async function deleteTable(id: string) {
 export async function fetchOrders(
   page = 1,
   limit = 10,
-  filters?: { q?: string; status?: string; date?: string; tzOffset?: number },
+  filters?: { q?: string; status?: string; date?: string; customer?: string; tzOffset?: number },
 ) {
   const { data } = await api.get('/api/v1/order/get-orders', {
     params: {
@@ -104,10 +104,22 @@ export async function fetchOrders(
       limit,
       ...(filters?.q ? { q: filters.q } : {}),
       ...(filters?.status ? { status: filters.status } : {}),
+      ...(filters?.customer ? { customer: filters.customer } : {}),
       ...(filters?.date ? { date: filters.date, tzOffset: filters.tzOffset ?? new Date().getTimezoneOffset() } : {}),
     },
   })
   return data.data as { orders: Order[]; pagination: Pagination }
+}
+
+export async function fetchAllCustomerOrders(customerId: string) {
+  const limit = 50
+  const first = await fetchOrders(1, limit, { customer: customerId })
+  const orders = [...first.orders]
+  for (let page = 2; page <= first.pagination.totalPages; page += 1) {
+    const next = await fetchOrders(page, limit, { customer: customerId })
+    orders.push(...next.orders)
+  }
+  return { orders, totalOrders: first.pagination.totalOrders }
 }
 
 export async function fetchSalesStats() {

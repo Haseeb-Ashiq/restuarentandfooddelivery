@@ -27,11 +27,16 @@ const getOrders = async (req, res) => {
         const status = typeof req.query.status === 'string' ? req.query.status.trim() : '';
         const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
         const date = typeof req.query.date === 'string' ? req.query.date.trim() : '';
+        const customer = typeof req.query.customer === 'string' ? req.query.customer.trim() : '';
         const tzOffset = Number.parseInt(req.query.tzOffset, 10);
         const match = {};
 
         if (ORDER_STATUSES.includes(status)) {
             match.status = status;
+        }
+
+        if (/^[a-fA-F0-9]{24}$/.test(customer)) {
+            match.customer = new mongoose.Types.ObjectId(customer);
         }
 
         if (q) {
@@ -50,7 +55,7 @@ const getOrders = async (req, res) => {
             match.createdAt = { $gte: start, $lt: end };
         }
 
-        let cachekey = `orders:page:${page}:limit:${limit}:status:${status || 'all'}:q:${q}:date:${date}:tz:${Number.isFinite(tzOffset) ? tzOffset : ''}`;
+        let cachekey = `orders:page:${page}:limit:${limit}:status:${status || 'all'}:q:${q}:date:${date}:customer:${customer}:tz:${Number.isFinite(tzOffset) ? tzOffset : ''}:pop:1`;
         let cachedData = await redisClient.get(cachekey);
         if (cachedData) {
             return res.status(201).json(JSON.parse(cachedData))
@@ -73,10 +78,14 @@ const getOrders = async (req, res) => {
         const result = await orderModels.aggregate(pipeline);
         const totalOrders = result[0].totalCount[0]?.count || 0;
         const totalPages = Math.ceil(totalOrders / limit);
+        const orders = await orderModels.populate(result[0].orders, [
+            { path: 'customer', select: 'name email phone' },
+            { path: 'table', select: 'tableNumber capacity status' },
+        ]);
 
         const responseData = {
             data: {
-                orders: result[0].orders,
+                orders,
                 pagination: {
                     totalOrders,
                     totalPages,

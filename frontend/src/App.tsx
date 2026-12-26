@@ -10,12 +10,13 @@ import { HomePage, MenuPage } from './pages/MenuPages'
 import { CategoriesPage } from './pages/CategoriesPage'
 import { MenuAdminPage } from './pages/MenuAdminPage'
 import {
-  CustomersPage,
   DashboardPage,
   StaffLoginPage,
   StaffOrdersPage,
   TablesPage,
 } from './pages/StaffPages'
+import { StaffGuestsPage } from './pages/StaffGuestsPage'
+import { StaffGuestProfilePage } from './pages/StaffGuestProfilePage'
 import { ReportsPage } from './pages/ReportsPage'
 import { StaffOrderDetailsPage } from './pages/StaffOrderDetailsPage'
 import { StaffTicketPage } from './pages/StaffTicketPage'
@@ -87,7 +88,8 @@ export default function App() {
         <Route path="tables" element={<RequireArea area="tables"><TablesPage /></RequireArea>} />
         <Route path="orders" element={<RequireArea area="orders"><StaffOrdersPage /></RequireArea>} />
         <Route path="orders/:id" element={<RequireArea area="orders"><StaffOrderDetailsPage /></RequireArea>} />
-        <Route path="customers" element={<RequireArea area="guests"><CustomersPage /></RequireArea>} />
+        <Route path="customers" element={<RequireArea area="guests"><StaffGuestsPage /></RequireArea>} />
+        <Route path="customers/:id" element={<RequireArea area="guestProfiles"><StaffGuestProfilePage /></RequireArea>} />
         <Route path="team" element={<RequireArea area="team"><TeamPage /></RequireArea>} />
         <Route path="team/:id" element={<RequireArea area="team"><TeamProfilePage /></RequireArea>} />
         <Route path="messages" element={<RequireArea area="messages"><StaffMessagesPage /></RequireArea>} />

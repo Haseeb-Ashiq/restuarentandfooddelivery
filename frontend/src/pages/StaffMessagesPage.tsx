@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { fetchStaffCustomerMessages, fetchStaffMessageThreads, replyStaffCustomerMessage } from '../api/auth'
 import { errorMessage } from '../api/client'
 import { Field } from '../components/Layout'
@@ -27,8 +28,10 @@ export function StaffMessagesPage() {
   const { t } = useI18n()
   const staff = useAppSelector((state) => state.auth.staff)
   const canReply = staff?.role === 'admin' || staff?.role === 'manager'
+  const [params] = useSearchParams()
+  const requestedGuest = params.get('guest')
   const [threads, setThreads] = useState<GuestMessageThread[]>([])
-  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [selectedId, setSelectedId] = useState<string | null>(requestedGuest)
   const [guest, setGuest] = useState<Customer | null>(null)
   const [messages, setMessages] = useState<GuestMessage[]>([])
   const [body, setBody] = useState('')
@@ -47,7 +50,7 @@ export function StaffMessagesPage() {
     const list = await fetchStaffMessageThreads()
     setThreads(list)
     if (!keepSelection) return list
-    setSelectedId((current) => current ?? list[0]?.customerId ?? null)
+    setSelectedId((current) => current ?? requestedGuest ?? list[0]?.customerId ?? null)
     return list
   }
 
@@ -64,7 +67,7 @@ export function StaffMessagesPage() {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [requestedGuest])
 
   useEffect(() => {
     if (!selectedId) {

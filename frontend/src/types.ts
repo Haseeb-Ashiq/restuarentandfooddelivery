@@ -36,6 +36,7 @@ export interface Customer {
   image?: { name?: string; url?: string }
   token?: string
   createdAt?: string
+  updatedAt?: string
 }
 
 export interface GuestMessage {

@@ -90,6 +90,20 @@ const getCustomers = async (req, res) => {
     }
 }
 
+const getStaffCustomer = async (req, res) => {
+    try {
+        const staff = await userModels.findById(req._user?._id).select('role').exec();
+        if (!staff || (staff.role !== 'admin' && staff.role !== 'manager')) {
+            return res.status(403).json({ message: 'Only admin and manager can open a guest profile.' })
+        }
+        const customer = await customerModels.findById(req.params.id).select('-password -token').exec()
+        if (!customer) return res.status(404).json({ message: 'Guest not found.' })
+        return res.status(200).json({ data: { customer } })
+    } catch (error) {
+        return res.status(500).json({ message: error.message })
+    }
+}
+
 const getCustomer = async (req, res) => {
     try {
         if (req._customer && String(req._customer._id) !== String(req.params.id)) {
@@ -242,4 +256,4 @@ const replyStaffCustomerMessage = async (req, res) => {
     }
 }
 
-module.exports = { register, getCustomers, getCustomer, updateCustomer, deleteCustomer, login, getCustomerMessages, addCustomerMessage, getStaffMessageThreads, getStaffCustomerMessages, replyStaffCustomerMessage }
+module.exports = { register, getCustomers, getCustomer, getStaffCustomer, updateCustomer, deleteCustomer, login, getCustomerMessages, addCustomerMessage, getStaffMessageThreads, getStaffCustomerMessages, replyStaffCustomerMessage }
