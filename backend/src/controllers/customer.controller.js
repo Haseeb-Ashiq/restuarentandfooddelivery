@@ -4,6 +4,7 @@ const userModels = require("../models/user.models");
 const bcrypt = require('bcryptjs');
 const { JwtSign } = require("../utils/util");
 const { emitMessageEvent } = require("../utils/socket");
+const { enqueueWelcomeEmail } = require("../queues/email.queue");
 
 async function houseStaff(req, res) {
     const staff = await userModels.findById(req._user?._id).select('name role').exec();
@@ -34,6 +35,11 @@ const register = async (req, res) => {
             phone,
             isActive: false
         })
+        try {
+            await enqueueWelcomeEmail(user);
+        } catch (queueError) {
+            console.error('Welcome email queue failed:', queueError.message);
+        }
         return res.status(201).json({ data: { user } })
     } catch (error) {
         return res.status(500).json(error.message)

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Field } from '../components/Layout'
+import { Logo } from '../components/Logo'
 import { OrderItems } from '../components/OrderItems'
 import { AdminSalesPanel } from '../components/SalesCharts'
 import { BusyOverlay, ButtonBusy, PageSpinner, Spinner } from '../components/Spinner'
@@ -59,6 +60,7 @@ export function StaffLoginPage() {
 
   return (
     <div className={narrow}>
+      <Logo className="mb-4" />
       <p className={kicker}>Admin, manager, waiter, cashier</p>
       <h2 className={title}>Staff sign in</h2>
       <form className={`${panel} ${stack} mt-4`} onSubmit={onSubmit}>

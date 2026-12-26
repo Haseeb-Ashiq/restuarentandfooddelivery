@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
+import { Logo } from '../components/Logo'
 import { PageSpinner } from '../components/Spinner'
 import { mediaUrl, money, categoryId } from '../lib/format'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
@@ -79,6 +80,7 @@ export function HomePage() {
     <div className={page}>
       <section className="grid items-end gap-10 py-6 pb-10 lg:grid-cols-[1.15fr_0.85fr]">
         <div>
+          <Logo size="lg" className="mb-5" />
           <p className={kicker}>Dining room · open tonight</p>
           <h1 className={display}>Supper, with the lights low.</h1>
           <p className="max-w-xl text-lg text-ink-soft">
@@ -158,6 +160,7 @@ export function MenuPage() {
     <div className={page}>
       <div className="mb-4 flex flex-wrap items-end justify-between gap-4">
         <div>
+          <Logo size="sm" className="mb-3" />
           <p className={kicker}>The card</p>
           <h2 className={title}>What the kitchen is cooking</h2>
         </div>

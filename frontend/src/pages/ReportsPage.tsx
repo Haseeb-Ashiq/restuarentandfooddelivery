@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { fetchSalesReport } from '../api/restaurant'
 import { errorMessage } from '../api/client'
+import { Logo } from '../components/Logo'
 import { BarChart, PieChart, STATUS_COLORS, TYPE_COLORS } from '../components/SalesCharts'
 import { ButtonBusy, PageSpinner } from '../components/Spinner'
 import { money } from '../lib/format'
@@ -52,6 +53,7 @@ export function ReportsPage() {
   return (
     <div className={stack}>
       <div>
+        <Logo size="sm" className="mb-3" />
         <p className={kicker}>Admin</p>
         <h2 className={title}>Reports</h2>
         <p className={muted}>Choose a date range, review the charts, then download the PDF.</p>

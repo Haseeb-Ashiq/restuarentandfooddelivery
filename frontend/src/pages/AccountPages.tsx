@@ -4,6 +4,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { registerCustomer } from '../api/auth'
 import { errorMessage } from '../api/client'
 import { Field } from '../components/Layout'
+import { Logo } from '../components/Logo'
 import { OrderItems } from '../components/OrderItems'
 import { ButtonBusy, PageSpinner } from '../components/Spinner'
 import { formatAddress, money, refName, when } from '../lib/format'
@@ -36,6 +37,7 @@ export function CustomerLoginPage() {
 
   return (
     <div className={narrow}>
+      <Logo className="mb-4" />
       <p className={kicker}>Guests</p>
       <h2 className={title}>Sign in</h2>
       <form className={`${panel} ${stack} mt-4`} onSubmit={onSubmit}>
@@ -86,6 +88,7 @@ export function RegisterPage() {
 
   return (
     <div className={narrow}>
+      <Logo className="mb-4" />
       <p className={kicker}>First visit</p>
       <h2 className={title}>Guest profile</h2>
       <form className={`${panel} ${stack} mt-4`} onSubmit={onSubmit}>
@@ -120,6 +123,7 @@ export function AccountPage() {
 
   return (
     <div className={narrow}>
+      <Logo className="mb-4" />
       <p className={kicker}>Guests</p>
       <h2 className={title}>{customer.name}</h2>
       <div className={`${panel} ${stack} mt-4`}>

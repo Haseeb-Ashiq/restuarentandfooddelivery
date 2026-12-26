@@ -2,7 +2,7 @@ const mongoose = require("mongoose");
 const orderModels = require("../models/order.models");
 const userModels = require("../models/user.models");
 const redisClient = require("../utils/redis");
-const { runOrderJob, listDeadLetterJobs, retryDeadLetterJob } = require("../queues/order.queue");
+const { runOrderJob } = require("../queues/order.queue");
 
 const ORDER_STATUSES = ['pending', 'preparing', 'ready', 'served', 'dispatch', 'delivered', 'completed', 'cancelled'];
 const ORDER_TYPES = ['dine-in', 'takeaway', 'delivery'];
@@ -468,35 +468,4 @@ const getSalesReport = async (req, res) => {
 }
 
 
-async function requireAdmin(req, res) {
-    const staff = await userModels.findById(req._user?._id).select('role').exec();
-    if (!staff || staff.role !== 'admin') {
-        res.status(403).json({ message: 'Only admin can manage dead letter orders.' });
-        return null;
-    }
-    return staff;
-}
-
-const getDeadLetterOrders = async (req, res) => {
-    try {
-        const staff = await requireAdmin(req, res);
-        if (!staff) return;
-        const jobs = await listDeadLetterJobs();
-        return res.status(200).json({ data: { jobs } });
-    } catch (error) {
-        return res.status(500).json({ message: error.message });
-    }
-}
-
-const retryDeadLetterOrder = async (req, res) => {
-    try {
-        const staff = await requireAdmin(req, res);
-        if (!staff) return;
-        const job = await retryDeadLetterJob(req.params.id);
-        return res.status(200).json({ data: { job } });
-    } catch (error) {
-        return res.status(error.status || 500).json({ message: error.message });
-    }
-}
-
-module.exports = { addOrder, getOrders, getOrder, deleteOrder, updateOrderStatus, getSalesStats, getSalesReport, getDeadLetterOrders, retryDeadLetterOrder }
+module.exports = { addOrder, getOrders, getOrder, deleteOrder, updateOrderStatus, getSalesStats, getSalesReport }

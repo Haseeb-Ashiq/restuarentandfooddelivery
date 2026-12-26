@@ -1,5 +1,5 @@
 const { Worker } = require('bullmq');
-const { ORDER_QUEUE_NAME, moveOrderJobToDeadLetter } = require('../queues/order.queue');
+const { ORDER_QUEUE_NAME } = require('../queues/order.queue');
 const { orderQueueConnection } = require('../queues/connection');
 const { createOrder, updateOrderStatus, deleteOrder } = require('../services/order.service');
 
@@ -39,17 +39,8 @@ function startOrderWorker() {
     { connection: orderQueueConnection }
   );
 
-  orderWorker.on('failed', async (job, error) => {
-    console.error('Order job failed:', job?.id, error.message);
-    if (!job) return;
-    const maxAttempts = job.opts.attempts || 1;
-    if (job.attemptsMade < maxAttempts) return;
-    try {
-      const deadLetterJob = await moveOrderJobToDeadLetter(job, error);
-      console.error('Order job moved to dead letter:', deadLetterJob?.id);
-    } catch (deadLetterError) {
-      console.error('Dead letter move failed:', deadLetterError.message);
-    }
+  orderWorker.on('failed', (job, error) => {
+    console.error('Order job failed and removed:', job?.id, error.message);
   });
 
   orderWorker.on('ready', () => {

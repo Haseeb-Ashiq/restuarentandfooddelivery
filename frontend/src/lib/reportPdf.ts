@@ -36,22 +36,39 @@ function ticketLabel(count: number) {
   return `${count} ${count === 1 ? 'ticket' : 'tickets'}`
 }
 
-function drawHeader(doc: jsPDF, report: SalesReport) {
+async function loadLogoDataUrl() {
+  try {
+    const response = await fetch('/logo-mark.png')
+    if (!response.ok) return null
+    const blob = await response.blob()
+    return await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => resolve(String(reader.result))
+      reader.onerror = () => reject(reader.error)
+      reader.readAsDataURL(blob)
+    })
+  } catch {
+    return null
+  }
+}
+
+function drawHeader(doc: jsPDF, report: SalesReport, logoDataUrl?: string | null) {
   const pageWidth = doc.internal.pageSize.getWidth()
   doc.setFillColor(28, 20, 16)
   doc.rect(0, 0, pageWidth, 64, 'F')
+  if (logoDataUrl) doc.addImage(logoDataUrl, 'PNG', 28, 12, 40, 40)
   doc.setTextColor(246, 239, 228)
   doc.setFontSize(18)
-  doc.text('Rue & Ember sales report', 40, 30)
+  doc.text('Rue & Ember sales report', logoDataUrl ? 78 : 40, 30)
   doc.setFontSize(11)
-  doc.text(`${report.from} to ${report.to}`, 40, 48)
+  doc.text(`${report.from} to ${report.to}`, logoDataUrl ? 78 : 40, 48)
 }
 
-function ensureSpace(doc: jsPDF, report: SalesReport, y: number, needed: number) {
+function ensureSpace(doc: jsPDF, report: SalesReport, y: number, needed: number, logoDataUrl?: string | null) {
   const pageHeight = doc.internal.pageSize.getHeight()
   if (y + needed <= pageHeight - 36) return y
   doc.addPage()
-  drawHeader(doc, report)
+  drawHeader(doc, report, logoDataUrl)
   return 88
 }
 
@@ -200,9 +217,9 @@ function monthTypeSlices(month: MonthChart): PdfSlice[] {
   }))
 }
 
-function drawMonthChart(doc: jsPDF, report: SalesReport, month: MonthChart, startY: number) {
+function drawMonthChart(doc: jsPDF, report: SalesReport, month: MonthChart, startY: number, logoDataUrl?: string | null) {
   const pageWidth = doc.internal.pageSize.getWidth()
-  let y = ensureSpace(doc, report, startY, 250)
+  let y = ensureSpace(doc, report, startY, 250, logoDataUrl)
 
   doc.setTextColor(28, 20, 16)
   doc.setFontSize(14)
@@ -227,11 +244,11 @@ function drawMonthChart(doc: jsPDF, report: SalesReport, month: MonthChart, star
 
   y = chartTop + 168
   if (!showValues) {
-    y = ensureSpace(doc, report, y, 40 + month.dailySales.filter((point) => point.revenue > 0).length * 13)
+    y = ensureSpace(doc, report, y, 40 + month.dailySales.filter((point) => point.revenue > 0).length * 13, logoDataUrl)
     y = drawMonthRevenueTable(doc, month.dailySales, 40, y)
   }
 
-  y = ensureSpace(doc, report, y, 190)
+  y = ensureSpace(doc, report, y, 190, logoDataUrl)
   const outcomeSlices = monthOutcomeSlices(month)
   const typeSlices = monthTypeSlices(month)
   doc.setTextColor(28, 20, 16)
@@ -245,10 +262,11 @@ function drawMonthChart(doc: jsPDF, report: SalesReport, month: MonthChart, star
   return y + 150
 }
 
-export function downloadSalesReport(report: SalesReport) {
+export async function downloadSalesReport(report: SalesReport) {
   const doc = new jsPDF({ unit: 'pt', format: 'a4' })
   const pageWidth = doc.internal.pageSize.getWidth()
-  drawHeader(doc, report)
+  const logoDataUrl = await loadLogoDataUrl()
+  drawHeader(doc, report, logoDataUrl)
 
   doc.setTextColor(109, 94, 82)
   doc.setFontSize(11)
@@ -302,7 +320,7 @@ export function downloadSalesReport(report: SalesReport) {
   let y = 540
   const months = report.monthCharts ?? []
   if (months.length > 0) {
-    y = ensureSpace(doc, report, y, 306)
+    y = ensureSpace(doc, report, y, 306, logoDataUrl)
     doc.setTextColor(28, 20, 16)
     doc.setFontSize(16)
     doc.text('Month charts', 40, y)
@@ -311,7 +329,7 @@ export function downloadSalesReport(report: SalesReport) {
     doc.text('Each month in the selected range, with that month’s revenue and pie charts.', 40, y + 16)
     y += 40
     months.forEach((month) => {
-      y = drawMonthChart(doc, report, month, y)
+      y = drawMonthChart(doc, report, month, y, logoDataUrl)
     })
   }
 
