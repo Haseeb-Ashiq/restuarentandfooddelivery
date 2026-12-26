@@ -6,6 +6,7 @@ import { BusyOverlay, ButtonBusy, PageSpinner, Spinner } from '../components/Spi
 import { mediaUrl } from '../lib/format'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { clearPeopleError, createUser, loadUsers, removeUser, saveUser } from '../store/slices/peopleSlice'
+import { roleLabelKey, useI18n } from '../i18n/LanguageContext'
 import type { StaffRole, StaffUser } from '../types'
 import { alert, btn, btnGhost, btnSmall, empty, grid, kicker, muted, panel, pill, sheet, stack, title } from '../ui'
 
@@ -136,6 +137,7 @@ function TeamActions({
   canDelete: boolean
   onEdit: (user: StaffUser) => void
 }) {
+  const { t } = useI18n()
   const dispatch = useAppDispatch()
   const { saving, busyId } = useAppSelector((state) => state.people)
   const pending = user.isActive === false
@@ -145,20 +147,20 @@ function TeamActions({
     <div className="flex items-center gap-2">
       <Link
         to={`/staff/team/${user._id}`}
-        aria-label={`View ${user.name} profile`}
-        title={`View ${user.name} profile`}
+        aria-label={t('viewProfileNamed', { name: user.name })}
+        title={t('viewProfileNamed', { name: user.name })}
         className="grid size-9 cursor-pointer place-items-center rounded-full border border-line bg-transparent text-ink"
       >
         <ProfileIcon />
       </Link>
       {allowed && (
-        <IconButton label={`Edit ${user.name}`} disabled={saving} onClick={() => onEdit(user)}>
+        <IconButton label={t('editNamed', { name: user.name })} disabled={saving} onClick={() => onEdit(user)}>
           <PencilIcon />
         </IconButton>
       )}
       {allowed && (
         <IconButton
-          label={pending ? `Activate ${user.name}` : `Deactivate ${user.name}`}
+          label={pending ? t('activateNamed', { name: user.name }) : t('deactivateNamed', { name: user.name })}
           active={!pending}
           busy={rowBusy}
           disabled={saving}
@@ -169,7 +171,7 @@ function TeamActions({
       )}
       {allowed && canDelete && (
         <IconButton
-          label={`Delete ${user.name}`}
+          label={t('deleteNamed', { name: user.name })}
           danger
           busy={rowBusy}
           disabled={saving}
@@ -185,6 +187,7 @@ function TeamActions({
 const emptyForm = { name: '', email: '', password: '', phone: '', role: 'waiter' as StaffRole }
 
 export function TeamPage() {
+  const { t } = useI18n()
   const dispatch = useAppDispatch()
   const staff = useAppSelector((state) => state.auth.staff)
   const { users, saving, busyId, status, error } = useAppSelector((state) => state.people)
@@ -256,49 +259,53 @@ export function TeamPage() {
       .filter((role, index, list) => list.indexOf(role) === index)
   }
 
+  function roleText(role: string) {
+    return role === 'customer' ? t('roleCustomer') : t(roleLabelKey(role))
+  }
+
   return (
     <div className={stack}>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className={kicker}>House</p>
-          <h2 className={title}>Team</h2>
+          <p className={kicker}>{t('house')}</p>
+          <h2 className={title}>{t('team')}</h2>
         </div>
         <div className="flex items-center gap-2">
-          <IconButton label="List view" active={view === 'list'} onClick={() => changeView('list')}>
+          <IconButton label={t('listView')} active={view === 'list'} onClick={() => changeView('list')}>
             <ListIcon />
           </IconButton>
-          <IconButton label="Card view" active={view === 'cards'} onClick={() => changeView('cards')}>
+          <IconButton label={t('cardView')} active={view === 'cards'} onClick={() => changeView('cards')}>
             <CardsIcon />
           </IconButton>
           {allowed && (
             <button className={btn} disabled={saving} onClick={openAdd}>
-              Add Team
+              {t('addTeam')}
             </button>
           )}
         </div>
       </div>
-      {!allowed && <p className={alert}>Listing the team needs a staff token. Creating accounts is limited to admin and manager.</p>}
+      {!allowed && <p className={alert}>{t('teamTokenNeeded')}</p>}
       {error && (
         <p className={alert}>
           {error}{' '}
           <button className={`${btnGhost} ${btnSmall}`} onClick={() => dispatch(clearPeopleError())}>
-            Dismiss
+            {t('dismiss')}
           </button>
         </p>
       )}
       {status === 'loading' && users.length === 0 ? (
-        <PageSpinner label="Loading team…" />
+        <PageSpinner label={t('loadingTeam')} />
       ) : users.length === 0 ? (
-        <p className={empty}>No teammates yet. Add the first team member.</p>
+        <p className={empty}>{t('noTeamYet')}</p>
       ) : view === 'list' ? (
         <div className={`${panel} overflow-x-auto`}>
           <table className={sheet}>
             <thead>
               <tr>
-                <th>Photo</th>
-                <th>Name</th>
-                <th>Role</th>
-                <th>Status</th>
+                <th>{t('photo')}</th>
+                <th>{t('name')}</th>
+                <th>{t('role')}</th>
+                <th>{t('status')}</th>
                 <th></th>
               </tr>
             </thead>
@@ -323,14 +330,14 @@ export function TeamPage() {
                     >
                       {roleOptions(user).map((role) => (
                         <option key={role} value={role}>
-                          {role}
+                          {roleText(role)}
                         </option>
                       ))}
                     </select>
                   </td>
                   <td>
                     <span className={pill(user.isActive === false ? 'pending' : 'available')}>
-                      {user.isActive === false ? 'Pending' : 'Active'}
+                      {user.isActive === false ? t('pending') : t('active')}
                     </span>
                   </td>
                   <td>
@@ -361,7 +368,7 @@ export function TeamPage() {
                     {user.phone && <p className={`${muted} text-sm`}>{user.phone}</p>}
                   </div>
                   <span className={pill(user.isActive === false ? 'pending' : 'available')}>
-                    {user.isActive === false ? 'Pending' : 'Active'}
+                    {user.isActive === false ? t('pending') : t('active')}
                   </span>
                 </div>
                 <select
@@ -374,7 +381,7 @@ export function TeamPage() {
                 >
                   {roleOptions(user).map((role) => (
                     <option key={role} value={role}>
-                      {role}
+                      {roleText(role)}
                     </option>
                   ))}
                 </select>
@@ -389,17 +396,17 @@ export function TeamPage() {
           ))}
         </div>
       )}
-      <Dialog title={editing ? 'Edit teammate' : 'Add Team'} open={open} onClose={closeModal}>
+      <Dialog title={editing ? t('editTeammate') : t('addTeam')} open={open} onClose={closeModal}>
         <form className={stack} onSubmit={onSubmit}>
           <div className="grid gap-3 md:grid-cols-2">
-            <Field label="Name">
+            <Field label={t('name')}>
               <input value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} required />
             </Field>
-            <Field label="Phone">
+            <Field label={t('phone')}>
               <input value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} />
             </Field>
           </div>
-          <Field label="Email">
+          <Field label={t('email')}>
             <input
               type="email"
               value={form.email}
@@ -409,7 +416,7 @@ export function TeamPage() {
             />
           </Field>
           {!editing && (
-            <Field label="Password">
+            <Field label={t('password')}>
               <input
                 type="password"
                 value={form.password}
@@ -418,14 +425,14 @@ export function TeamPage() {
               />
             </Field>
           )}
-          <Field label="Role">
+          <Field label={t('role')}>
             <select value={form.role} onChange={(event) => setForm({ ...form, role: event.target.value as StaffRole })}>
               {assignable
                 .concat(form.role === 'customer' || form.role === 'admin' ? [form.role] : [])
                 .filter((role, index, list) => list.indexOf(role) === index)
                 .map((role) => (
                   <option key={role} value={role}>
-                    {role}
+                    {roleText(role)}
                   </option>
                 ))}
             </select>
@@ -433,10 +440,10 @@ export function TeamPage() {
           {editing && (
             <div className="flex items-center gap-3">
               <TeamPhoto user={editing} className="size-16 rounded-xl" />
-              <p className={muted}>Current photo. Choose a new file only if you want to replace it.</p>
+              <p className={muted}>{t('currentPhotoReplace')}</p>
             </div>
           )}
-          <Field label={editing ? 'Replace photo' : 'Photo'}>
+          <Field label={editing ? t('replacePhoto') : t('photo')}>
             <input
               key={editing?._id ?? 'new'}
               type="file"
@@ -446,11 +453,11 @@ export function TeamPage() {
             />
           </Field>
           <button className={`${btn} w-fit`} disabled={saving}>
-            <ButtonBusy busy={saving} idle={editing ? 'Save changes' : 'Add Team'} busyLabel="Saving…" />
+            <ButtonBusy busy={saving} idle={editing ? t('saveChanges') : t('addTeam')} busyLabel={t('saving')} />
           </button>
         </form>
       </Dialog>
-      <BusyOverlay show={saving} label={busyId ? 'Updating…' : 'Saving…'} />
+      <BusyOverlay show={saving} label={busyId ? t('updating') : t('saving')} />
     </div>
   )
 }

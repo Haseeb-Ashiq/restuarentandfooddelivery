@@ -2,7 +2,13 @@ import { createAsyncThunk, createSlice } from '@reduxjs/toolkit'
 import { loginCustomer, loginStaff } from '../../api/auth'
 import { errorMessage } from '../../api/client'
 import { isStaffRole } from '../../lib/roles'
+import { dictionaries } from '../../i18n/messages'
+import { readStoredLanguage } from '../../i18n/LanguageContext'
 import type { Customer, StaffUser } from '../../types'
+
+function translateAuth(key: 'notStaffRole' | 'loginFailed') {
+  return dictionaries[readStoredLanguage()][key]
+}
 
 const STAFF_KEY = 'rf_staff'
 const CUSTOMER_KEY = 'rf_customer'
@@ -38,7 +44,7 @@ export const signInStaff = createAsyncThunk(
     try {
       const user = await loginStaff(input.email, input.password)
       if (!isStaffRole(user.role)) {
-        return rejectWithValue('This account is not a staff role. Guests sign in from the dining room.')
+        return rejectWithValue(translateAuth('notStaffRole'))
       }
       return user
     } catch (error) {
@@ -92,7 +98,7 @@ const authSlice = createSlice({
       })
       .addCase(signInStaff.rejected, (state, action) => {
         state.status = 'idle'
-        state.error = String(action.payload ?? 'Login failed')
+        state.error = String(action.payload ?? translateAuth('loginFailed'))
       })
       .addCase(signInCustomer.pending, (state) => {
         state.status = 'loading'
@@ -105,7 +111,7 @@ const authSlice = createSlice({
       })
       .addCase(signInCustomer.rejected, (state, action) => {
         state.status = 'idle'
-        state.error = String(action.payload ?? 'Login failed')
+        state.error = String(action.payload ?? translateAuth('loginFailed'))
       })
   },
 })

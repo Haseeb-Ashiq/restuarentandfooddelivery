@@ -2,7 +2,13 @@ import { createAsyncThunk, createSlice } from '@reduxjs/toolkit'
 import type { PayloadAction } from '@reduxjs/toolkit'
 import { fetchOrders, placeOrder, updateOrderStatus } from '../../api/restaurant'
 import { errorMessage } from '../../api/client'
+import { dictionaries } from '../../i18n/messages'
+import { readStoredLanguage } from '../../i18n/LanguageContext'
 import type { Order, OrderStatus, OrderType, Pagination } from '../../types'
+
+function translateOrder(key: 'couldNotLoadOrders' | 'couldNotPlaceOrder' | 'couldNotUpdateOrder') {
+  return dictionaries[readStoredLanguage()][key]
+}
 
 interface OrdersState {
   orders: Order[]
@@ -116,7 +122,7 @@ const ordersSlice = createSlice({
       })
       .addCase(loadOrders.rejected, (state, action) => {
         state.status = 'idle'
-        state.error = String(action.payload ?? 'Could not load orders')
+        state.error = String(action.payload ?? translateOrder('couldNotLoadOrders'))
       })
       .addCase(submitOrder.pending, (state) => {
         state.placing = true
@@ -129,7 +135,7 @@ const ordersSlice = createSlice({
       })
       .addCase(submitOrder.rejected, (state, action) => {
         state.placing = false
-        state.error = String(action.payload ?? 'Could not place the order')
+        state.error = String(action.payload ?? translateOrder('couldNotPlaceOrder'))
       })
       .addCase(confirmOrderStatus.pending, (state, action) => {
         state.busyId = action.meta.arg.id
@@ -145,7 +151,7 @@ const ordersSlice = createSlice({
       })
       .addCase(confirmOrderStatus.rejected, (state, action) => {
         state.busyId = null
-        state.error = String(action.payload ?? 'Could not update the order status')
+        state.error = String(action.payload ?? translateOrder('couldNotUpdateOrder'))
       })
   },
 })

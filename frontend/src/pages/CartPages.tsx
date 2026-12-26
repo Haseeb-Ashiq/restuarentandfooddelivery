@@ -10,10 +10,12 @@ import { clearCart, removeFromCart, setNote, setQuantity } from '../store/slices
 import { loadCatalog } from '../store/slices/catalogSlice'
 import { clearOrderError, submitOrder } from '../store/slices/ordersSlice'
 import { guestPaths } from '../lib/guestPaths'
+import { useI18n } from '../i18n/LanguageContext'
 import type { OrderType } from '../types'
 import { alert, btn, btnDanger, btnGhost, control, empty, kicker, muted, page, panel, split, stack, title } from '../ui'
 
 export function CartPage() {
+  const { t } = useI18n()
   const items = useAppSelector((state) => state.cart.items)
   const customer = useAppSelector((state) => state.auth.customer)
   const dispatch = useAppDispatch()
@@ -22,11 +24,11 @@ export function CartPage() {
 
   return (
     <div className={page}>
-      <p className={kicker}>Your table</p>
-      <h2 className={title}>Cart</h2>
+      <p className={kicker}>{t('yourTable')}</p>
+      <h2 className={title}>{t('cart')}</h2>
       {items.length === 0 ? (
         <p className={empty}>
-          The cart is empty. <Link to="/menu">Browse the menu.</Link>
+          {t('cartEmpty')} <Link to="/menu">{t('browseTheMenu')}</Link>
         </p>
       ) : (
         <div className={`${split} mt-4`}>
@@ -51,23 +53,23 @@ export function CartPage() {
                 </div>
                 <input
                   className={control}
-                  placeholder="Note for the kitchen"
+                  placeholder={t('kitchenNote')}
                   value={item.specialInstructions ?? ''}
                   onChange={(event) =>
                     dispatch(setNote({ menuItem: item.menuItem, specialInstructions: event.target.value }))
                   }
                 />
                 <button className={`${btnDanger} w-fit`} onClick={() => dispatch(removeFromCart(item.menuItem))}>
-                  Remove
+                  {t('remove')}
                 </button>
               </article>
             ))}
           </div>
           <aside className={`${panel} ${stack}`}>
             <h3 className="font-serif text-3xl font-medium">{money(total)}</h3>
-            <p className={muted}>{items.reduce((sum, item) => sum + item.quantity, 0)} plates</p>
-            <Link className={btn} to={paths.checkout}>Checkout</Link>
-            <button className={btnGhost} onClick={() => dispatch(clearCart())}>Clear cart</button>
+            <p className={muted}>{t('plates', { count: items.reduce((sum, item) => sum + item.quantity, 0) })}</p>
+            <Link className={btn} to={paths.checkout}>{t('checkout')}</Link>
+            <button className={btnGhost} onClick={() => dispatch(clearCart())}>{t('clearCart')}</button>
           </aside>
         </div>
       )}
@@ -76,6 +78,7 @@ export function CartPage() {
 }
 
 export function CheckoutPage() {
+  const { t } = useI18n()
   const items = useAppSelector((state) => state.cart.items)
   const tables = useAppSelector((state) => state.catalog.tables)
   const catalogStatus = useAppSelector((state) => state.catalog.status)
@@ -132,7 +135,7 @@ export function CheckoutPage() {
   if (items.length === 0) {
     return (
       <div className={page}>
-        <p className={empty}>Add a dish before checkout.</p>
+        <p className={empty}>{t('addDishBeforeCheckout')}</p>
       </div>
     )
   }
@@ -140,12 +143,12 @@ export function CheckoutPage() {
   if (!customer) {
     return (
       <div className={page}>
-        <p className={kicker}>Online order</p>
-        <h2 className={title}>Sign in to place this order</h2>
+        <p className={kicker}>{t('onlineOrder')}</p>
+        <h2 className={title}>{t('signInToOrder')}</h2>
         <div className={`${panel} ${stack} mt-4 max-w-lg`}>
-          <p>Only a registered guest can place an order online. Sign in or create a profile, then return to checkout with your address.</p>
-          <Link className={btn} to="/login?next=/guest/checkout">Sign in</Link>
-          <Link to="/register?next=/guest/checkout">Create a guest profile</Link>
+          <p>{t('registeredGuestOnly')}</p>
+          <Link className={btn} to="/login?next=/guest/checkout">{t('signIn')}</Link>
+          <Link to="/register?next=/guest/checkout">{t('createGuestProfile')}</Link>
         </div>
       </div>
     )
@@ -153,73 +156,73 @@ export function CheckoutPage() {
 
   return (
     <div className={page}>
-      <p className={kicker}>Send it through</p>
-      <h2 className={title}>Checkout</h2>
+      <p className={kicker}>{t('sendItThrough')}</p>
+      <h2 className={title}>{t('checkout')}</h2>
       <form className={`${split} mt-4`} onSubmit={onSubmit}>
         <div className={`${panel} ${stack}`}>
           <label className="grid gap-1 text-sm">
-            <span className={muted}>How should it arrive?</span>
+            <span className={muted}>{t('howShouldItArrive')}</span>
             <select className={control} value={orderType} onChange={(event) => setOrderType(event.target.value as OrderType)}>
-              <option value="delivery">Delivery</option>
-              <option value="takeaway">Takeaway</option>
-              <option value="dine-in">Dine in</option>
+              <option value="delivery">{t('delivery')}</option>
+              <option value="takeaway">{t('takeaway')}</option>
+              <option value="dine-in">{t('dineIn')}</option>
             </select>
           </label>
           {orderType === 'dine-in' && (
             <label className="grid gap-1 text-sm">
-              <span className={muted}>Table</span>
+              <span className={muted}>{t('table')}</span>
               <select
                 className={control}
                 value={table}
                 onChange={(event) => setTable(event.target.value)}
                 required={tables.some((item) => item.status === 'available')}
               >
-                <option value="">Choose a table</option>
+                <option value="">{t('chooseTable')}</option>
                 {tables
                   .filter((item) => item.status === 'available')
                   .map((item) => (
                     <option key={item._id} value={item._id}>
-                      {item.tableNumber} · seats {item.capacity}
+                      {t('seatsCount', { table: item.tableNumber, count: item.capacity })}
                     </option>
                   ))}
               </select>
               {catalogStatus === 'loading' && tables.length === 0 && (
                 <p className={`${muted} flex items-center gap-2`}>
                   <Spinner size="sm" />
-                  Loading tables…
+                  {t('loadingTables')}
                 </p>
               )}
               {tables.length > 0 && tables.every((item) => item.status !== 'available') && (
-                <p className={muted}>Every table is booked right now. Choose takeaway or delivery.</p>
+                <p className={muted}>{t('everyTableBooked')}</p>
               )}
             </label>
           )}
-          <Field label="Name">
+          <Field label={t('name')}>
             <input value={guestName} onChange={(event) => setGuestName(event.target.value)} required={orderType === 'delivery'} />
           </Field>
-          <Field label="Phone">
+          <Field label={t('phone')}>
             <input value={guestPhone} onChange={(event) => setGuestPhone(event.target.value)} required={orderType === 'delivery'} />
           </Field>
           {orderType === 'delivery' && (
             <>
-              <Field label="Street address">
+              <Field label={t('streetAddress')}>
                 <input value={line1} onChange={(event) => setLine1(event.target.value)} required />
               </Field>
-              <Field label="Area">
+              <Field label={t('area')}>
                 <input value={area} onChange={(event) => setArea(event.target.value)} />
               </Field>
-              <Field label="City">
+              <Field label={t('city')}>
                 <input value={city} onChange={(event) => setCity(event.target.value)} required />
               </Field>
-              <Field label="Delivery notes">
-                <textarea value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Gate code, landmark, or drop-off note" />
+              <Field label={t('deliveryNotes')}>
+                <textarea value={notes} onChange={(event) => setNotes(event.target.value)} placeholder={t('deliveryPlaceholder')} />
               </Field>
             </>
           )}
-          <p className={muted}>This ticket is under {customer.name}.</p>
+          <p className={muted}>{t('ticketUnder', { name: customer.name })}</p>
           {error && <p className={alert}>{error}</p>}
           <button className={btn} disabled={placing}>
-            <ButtonBusy busy={placing} idle={`Place order · ${money(total)}`} busyLabel="Sending…" />
+            <ButtonBusy busy={placing} idle={t('placeOrder', { total: money(total) })} busyLabel={t('sending')} />
           </button>
         </div>
         <aside className={`${panel} ${stack}`}>
@@ -234,7 +237,7 @@ export function CheckoutPage() {
           ))}
         </aside>
       </form>
-      <BusyOverlay show={placing} label="Sending your order…" />
+      <BusyOverlay show={placing} label={t('sendingOrder')} />
     </div>
   )
 }

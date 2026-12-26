@@ -43,8 +43,8 @@ export function pushGuestOrderNote(customerId: string, order: Order) {
     orderId: order._id,
     orderNumber: order.orderNumber,
     status: order.status,
-    title: `Ticket ${order.orderNumber.slice(0, 8)}`,
-    body: `Your order is now ${order.status}.`,
+    title: order.orderNumber,
+    body: order.status,
     at: order.updatedAt || order.createdAt || new Date().toISOString(),
     read: false,
   }

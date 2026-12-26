@@ -3,6 +3,7 @@ import { fetchSalesStats } from '../api/restaurant'
 import { errorMessage } from '../api/client'
 import { PageSpinner } from './Spinner'
 import { money } from '../lib/format'
+import { orderTypeLabel, useI18n } from '../i18n/LanguageContext'
 import type { OrderStatus, OrderType, SalesPoint, SalesStats } from '../types'
 import { alert, empty, muted, panel, stack } from '../ui'
 
@@ -24,22 +25,22 @@ function niceMax(value: number) {
   return nice * base
 }
 
-function hourLabel(hour?: number, fallback = '') {
+function hourLabel(t: ReturnType<typeof useI18n>['t'], hour?: number, fallback = '') {
   if (hour === undefined) return fallback
-  const suffix = hour < 12 ? 'AM' : 'PM'
+  const suffix = hour < 12 ? t('am') : t('pm')
   const display = hour % 12 || 12
   return `${display} ${suffix}`
 }
 
-function hourTick(hour?: number, fallback = '') {
+function hourTick(t: ReturnType<typeof useI18n>['t'], hour?: number, fallback = '') {
   if (hour === undefined) return fallback
-  const suffix = hour < 12 ? 'a' : 'p'
+  const suffix = hour < 12 ? t('amShort') : t('pmShort')
   const display = hour % 12 || 12
   return `${display}${suffix}`
 }
 
-function ticketLabel(count: number) {
-  return `${count} ${count === 1 ? 'ticket' : 'tickets'}`
+function ticketLabel(t: ReturnType<typeof useI18n>['t'], count: number) {
+  return `${count} ${count === 1 ? t('ticketOne') : t('ticketMany')}`
 }
 
 export const STATUS_COLORS: Record<OrderStatus, string> = {
@@ -84,11 +85,12 @@ function percent(value: number, total: number) {
 }
 
 export function PieChart({ slices, caption }: { slices: PieSlice[]; caption: string }) {
+  const { t } = useI18n()
   const total = slices.reduce((sum, slice) => sum + slice.value, 0)
   const visible = slices.filter((slice) => slice.value > 0)
 
   if (total === 0) {
-    return <p className={empty}>No orders yet.</p>
+    return <p className={empty}>{t('noOrdersYet')}</p>
   }
 
   let cursor = 0
@@ -137,7 +139,7 @@ export function PieChart({ slices, caption }: { slices: PieSlice[]; caption: str
               {slice.label}
             </span>
             <span className={muted}>
-              {percent(slice.value, total)} · {ticketLabel(slice.value)}
+              {percent(slice.value, total)} · {ticketLabel(t, slice.value)}
             </span>
           </li>
         ))}
@@ -157,6 +159,7 @@ export function BarChart({
   xTitle: string
   formatTick?: (point: SalesPoint, index: number) => string
 }) {
+  const { t } = useI18n()
   const peak = Math.max(...points.map((point) => point.revenue), 0)
   const max = niceMax(peak)
   const ticks = [max, max / 2, 0]
@@ -164,16 +167,16 @@ export function BarChart({
   const peakPoint = points.reduce((best, point) => (point.revenue > best.revenue ? point : best), points[0])
 
   if (!hasSales) {
-    return <p className={empty}>No sales in this period yet.</p>
+    return <p className={empty}>{t('noSalesPeriod')}</p>
   }
 
   return (
     <div>
       <p className={`${muted} mb-3 text-sm`}>
-        Peak: {peakPoint.hour !== undefined ? hourLabel(peakPoint.hour, peakPoint.label) : peakPoint.label} · {money(peakPoint.revenue)} · {ticketLabel(peakPoint.orders)}
+        {t('peak')}: {peakPoint.hour !== undefined ? hourLabel(t, peakPoint.hour, peakPoint.label) : peakPoint.label} · {money(peakPoint.revenue)} · {ticketLabel(t, peakPoint.orders)}
       </p>
       <div className="grid grid-cols-[3.2rem_1fr] gap-2">
-        <div className="flex h-72 flex-col pt-10 text-right text-[0.7rem] text-bark">
+        <div className="flex h-72 flex-col pt-10 text-end text-[0.7rem] text-bark">
           <div className="flex flex-1 flex-col justify-between">
             {ticks.map((tick) => (
               <span key={tick}>{compactMoney(tick)}</span>
@@ -201,16 +204,16 @@ export function BarChart({
                         style={{ bottom: `calc(${height}% + 0.2rem)` }}
                       >
                         {compactMoney(point.revenue)}
-                        <span className="block font-normal text-bark">{ticketLabel(point.orders)}</span>
+                        <span className="block font-normal text-bark">{ticketLabel(t, point.orders)}</span>
                       </span>
                     )}
                     <span className="sr-only">
-                      {tick}: {money(point.revenue)} from {ticketLabel(point.orders)}
+                      {t('barFrom', { tick, amount: money(point.revenue), tickets: ticketLabel(t, point.orders) })}
                     </span>
                     <div
                       className={`absolute bottom-0 w-full rounded-t-md ${point.revenue > 0 ? 'bg-ember' : 'bg-transparent'}`}
                       style={{ height: `${height}%` }}
-                      title={`${tick} · ${money(point.revenue)} · ${ticketLabel(point.orders)}`}
+                      title={`${tick} · ${money(point.revenue)} · ${ticketLabel(t, point.orders)}`}
                     />
                   </div>
                 )
@@ -231,12 +234,13 @@ export function BarChart({
           <p className="mt-1 text-center text-xs font-medium uppercase tracking-[0.12em] text-bark">{xTitle}</p>
         </div>
       </div>
-      <p className="mt-2 text-xs font-medium uppercase tracking-[0.12em] text-bark">Revenue</p>
+      <p className="mt-2 text-xs font-medium uppercase tracking-[0.12em] text-bark">{t('revenue')}</p>
     </div>
   )
 }
 
 export function AdminSalesPanel({ refreshKey }: { refreshKey?: string }) {
+  const { t } = useI18n()
   const [statsData, setStatsData] = useState<SalesStats | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
@@ -260,7 +264,7 @@ export function AdminSalesPanel({ refreshKey }: { refreshKey?: string }) {
     }
   }, [refreshKey])
 
-  if (loading && !statsData) return <PageSpinner label="Loading sales…" />
+  if (loading && !statsData) return <PageSpinner label={t('loadingSales')} />
   if (error) return <p className={alert}>{error}</p>
   if (!statsData) return null
   const statusBreakdown = statsData.statusBreakdown ?? []
@@ -269,57 +273,57 @@ export function AdminSalesPanel({ refreshKey }: { refreshKey?: string }) {
   return (
     <div className={stack}>
       <div>
-        <h3 className="font-serif text-2xl">Revenue</h3>
-        <p className={muted}>Cancelled tickets are left out of these totals.</p>
+        <h3 className="font-serif text-2xl">{t('revenue')}</h3>
+        <p className={muted}>{t('cancelledLeftOut')}</p>
       </div>
       <div className="grid gap-3 sm:grid-cols-3">
         <div className={panel}>
-          <span className={muted}>Today</span>
+          <span className={muted}>{t('today')}</span>
           <b className="block font-serif text-4xl font-medium">{money(statsData.revenue.today)}</b>
-          <span className={muted}>{ticketLabel(statsData.revenue.todayOrders)}</span>
+          <span className={muted}>{ticketLabel(t, statsData.revenue.todayOrders)}</span>
         </div>
         <div className={panel}>
-          <span className={muted}>This month</span>
+          <span className={muted}>{t('thisMonth')}</span>
           <b className="block font-serif text-4xl font-medium">{money(statsData.revenue.month)}</b>
-          <span className={muted}>{ticketLabel(statsData.revenue.monthOrders)}</span>
+          <span className={muted}>{ticketLabel(t, statsData.revenue.monthOrders)}</span>
         </div>
         <div className={panel}>
-          <span className={muted}>All sales</span>
+          <span className={muted}>{t('allSales')}</span>
           <b className="block font-serif text-4xl font-medium">{money(statsData.revenue.total)}</b>
-          <span className={muted}>{ticketLabel(statsData.revenue.totalOrders)}</span>
+          <span className={muted}>{ticketLabel(t, statsData.revenue.totalOrders)}</span>
         </div>
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
         <div className={panel}>
-          <h3 className="font-serif text-2xl">Today sales</h3>
-          <p className={`${muted} mb-3 text-sm`}>Hourly revenue for today.</p>
+          <h3 className="font-serif text-2xl">{t('todaySales')}</h3>
+          <p className={`${muted} mb-3 text-sm`}>{t('hourlyRevenueToday')}</p>
           <BarChart
             points={statsData.todaySales}
-            caption="Today sales by hour"
-            xTitle="Hour"
-            formatTick={(point) => hourTick(point.hour, point.label)}
+            caption={t('todaySalesByHour')}
+            xTitle={t('hour')}
+            formatTick={(point) => hourTick(t, point.hour, point.label)}
           />
         </div>
         <div className={panel}>
-          <h3 className="font-serif text-2xl">Month sales</h3>
-          <p className={`${muted} mb-3 text-sm`}>Monthly revenue for the last 12 months.</p>
-          <BarChart points={statsData.monthSales} caption="Sales by month" xTitle="Month" />
+          <h3 className="font-serif text-2xl">{t('monthSales')}</h3>
+          <p className={`${muted} mb-3 text-sm`}>{t('monthlyRevenueYear')}</p>
+          <BarChart points={statsData.monthSales} caption={t('salesByMonth')} xTitle={t('month')} />
         </div>
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
         <div className={panel}>
-          <h3 className="font-serif text-2xl">Completed vs cancelled</h3>
-          <p className={`${muted} mb-3 text-sm`}>Share of tickets that finished or were cancelled.</p>
+          <h3 className="font-serif text-2xl">{t('completedVsCancelled')}</h3>
+          <p className={`${muted} mb-3 text-sm`}>{t('shareFinishedCancelled')}</p>
           <PieChart
-            caption="Completed versus cancelled orders"
+            caption={t('completedVsCancelledOrders')}
             slices={[
               {
-                label: 'completed',
+                label: t('completed'),
                 value: statusBreakdown.find((item) => item.status === 'completed')?.orders ?? 0,
                 color: STATUS_COLORS.completed,
               },
               {
-                label: 'cancelled',
+                label: t('cancelled'),
                 value: statusBreakdown.find((item) => item.status === 'cancelled')?.orders ?? 0,
                 color: STATUS_COLORS.cancelled,
               },
@@ -327,12 +331,12 @@ export function AdminSalesPanel({ refreshKey }: { refreshKey?: string }) {
           />
         </div>
         <div className={panel}>
-          <h3 className="font-serif text-2xl">Order type</h3>
-          <p className={`${muted} mb-3 text-sm`}>Share of dine-in, takeaway, and delivery tickets.</p>
+          <h3 className="font-serif text-2xl">{t('orderType')}</h3>
+          <p className={`${muted} mb-3 text-sm`}>{t('shareOrderTypes')}</p>
           <PieChart
-            caption="Orders by type"
+            caption={t('ordersByType')}
             slices={typeBreakdown.map((item) => ({
-              label: item.orderType,
+              label: orderTypeLabel(t, item.orderType),
               value: item.orders,
               color: TYPE_COLORS[item.orderType],
             }))}

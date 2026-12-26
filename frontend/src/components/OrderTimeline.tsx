@@ -2,8 +2,10 @@ import { stepTime, timelineSteps, normalizeStatus } from '../lib/orderFlow'
 import { when } from '../lib/format'
 import type { Order } from '../types'
 import { muted } from '../ui'
+import { statusLabel, useI18n } from '../i18n/LanguageContext'
 
 export function OrderTimeline({ order }: { order: Order }) {
+  const { t } = useI18n()
   const steps = timelineSteps(order.orderType)
   const current = normalizeStatus(order)
   const finished = order.status === 'completed'
@@ -29,9 +31,9 @@ export function OrderTimeline({ order }: { order: Order }) {
               )}
             </div>
             <div className={`pb-4 ${index === steps.length - 1 ? 'pb-0' : ''}`}>
-              <p className={`capitalize ${active ? 'font-medium text-ink' : reached ? 'text-ink' : muted}`}>{step}</p>
+              <p className={`capitalize ${active ? 'font-medium text-ink' : reached ? 'text-ink' : muted}`}>{statusLabel(t, step)}</p>
               <p className={`${muted} text-sm`}>
-                {active ? 'Current step' : reached ? (time ? when(time) : 'Done') : 'Waiting'}
+                {active ? t('currentStep') : reached ? (time ? when(time) : t('done')) : t('waiting')}
               </p>
             </div>
           </li>

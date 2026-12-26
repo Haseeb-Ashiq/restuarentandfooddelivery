@@ -5,6 +5,7 @@ import { BusyOverlay, ButtonBusy, PageSpinner, Spinner } from '../components/Spi
 import { categoryId, mediaUrl, money } from '../lib/format'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { createMenu, loadCatalog, removeMenu, saveMenu } from '../store/slices/catalogSlice'
+import { useI18n } from '../i18n/LanguageContext'
 import type { MenuItem } from '../types'
 import { alert, btn, chip, control, empty, grid, kicker, muted, panel, pill, sheet, stack, title } from '../ui'
 
@@ -125,6 +126,7 @@ function MenuPhoto({ item, className }: { item: MenuItem; className: string }) {
 }
 
 function MenuActions({ item, onEdit }: { item: MenuItem; onEdit: (item: MenuItem) => void }) {
+  const { t } = useI18n()
   const dispatch = useAppDispatch()
   const { saving, busyId } = useAppSelector((state) => state.catalog)
   const unavailable = item.isAvailable === false
@@ -132,11 +134,11 @@ function MenuActions({ item, onEdit }: { item: MenuItem; onEdit: (item: MenuItem
 
   return (
     <div className="flex items-center gap-2">
-      <IconButton label={`Edit ${item.name}`} disabled={saving} onClick={() => onEdit(item)}>
+      <IconButton label={t('editNamed', { name: item.name })} disabled={saving} onClick={() => onEdit(item)}>
         <PencilIcon />
       </IconButton>
       <IconButton
-        label={unavailable ? `Mark ${item.name} available` : `Mark ${item.name} unavailable`}
+        label={unavailable ? t('markAvailableNamed', { name: item.name }) : t('markUnavailableNamed', { name: item.name })}
         busy={rowBusy}
         disabled={saving}
         onClick={() => dispatch(saveMenu({ id: item._id, body: { isAvailable: unavailable } }))}
@@ -144,7 +146,7 @@ function MenuActions({ item, onEdit }: { item: MenuItem; onEdit: (item: MenuItem
         <EyeIcon off={unavailable} />
       </IconButton>
       <IconButton
-        label={item.isFeatured ? `Remove ${item.name} from featured` : `Feature ${item.name}`}
+        label={item.isFeatured ? t('unfeatureNamed', { name: item.name }) : t('featureNamed', { name: item.name })}
         active={item.isFeatured}
         busy={rowBusy}
         disabled={saving}
@@ -153,7 +155,7 @@ function MenuActions({ item, onEdit }: { item: MenuItem; onEdit: (item: MenuItem
         <StarIcon filled={item.isFeatured} />
       </IconButton>
       <IconButton
-        label={`Delete ${item.name}`}
+        label={t('deleteNamed', { name: item.name })}
         danger
         busy={rowBusy}
         disabled={saving}
@@ -166,6 +168,7 @@ function MenuActions({ item, onEdit }: { item: MenuItem; onEdit: (item: MenuItem
 }
 
 export function MenuAdminPage() {
+  const { t } = useI18n()
   const dispatch = useAppDispatch()
   const { menus, categories, saving, busyId, status, error } = useAppSelector((state) => state.catalog)
   const [open, setOpen] = useState(false)
@@ -255,25 +258,25 @@ export function MenuAdminPage() {
   }
 
   function categoryName(item: MenuItem) {
-    return names.get(categoryId(item.category)) || 'Kitchen'
+    return names.get(categoryId(item.category)) || t('kitchen')
   }
 
   return (
     <div className={stack}>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className={kicker}>Menu</p>
-          <h2 className={title}>Dishes</h2>
+          <p className={kicker}>{t('menu')}</p>
+          <h2 className={title}>{t('dishesTitle')}</h2>
         </div>
         <div className="flex items-center gap-2">
-          <IconButton label="List view" active={view === 'list'} onClick={() => changeView('list')}>
+          <IconButton label={t('listView')} active={view === 'list'} onClick={() => changeView('list')}>
             <ListIcon />
           </IconButton>
-          <IconButton label="Card view" active={view === 'cards'} onClick={() => changeView('cards')}>
+          <IconButton label={t('cardView')} active={view === 'cards'} onClick={() => changeView('cards')}>
             <CardsIcon />
           </IconButton>
           <button className={btn} disabled={saving} onClick={openAdd}>
-            Add Menu
+            {t('addMenu')}
           </button>
         </div>
       </div>
@@ -283,12 +286,12 @@ export function MenuAdminPage() {
           className={control}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder="Search dishes"
-          aria-label="Search dishes"
+          placeholder={t('searchDishes')}
+          aria-label={t('searchDishes')}
         />
         <div className="flex flex-wrap gap-2">
           <button type="button" className={chip(categoryFilter === 'all')} onClick={() => setCategoryFilter('all')}>
-            All
+            {t('all')}
           </button>
           {categories.map((category) => (
             <button
@@ -303,34 +306,34 @@ export function MenuAdminPage() {
         </div>
         <div className="flex flex-wrap gap-2">
           <button type="button" className={chip(availability === 'all')} onClick={() => setAvailability('all')}>
-            All status
+            {t('allStatus')}
           </button>
           <button type="button" className={chip(availability === 'available')} onClick={() => setAvailability('available')}>
-            Available
+            {t('availableLabel')}
           </button>
           <button type="button" className={chip(availability === 'unavailable')} onClick={() => setAvailability('unavailable')}>
-            Unavailable
+            {t('unavailable')}
           </button>
           <button type="button" className={chip(featuredOnly)} onClick={() => setFeaturedOnly((value) => !value)}>
-            Featured
+            {t('featured')}
           </button>
         </div>
       </div>
       {status === 'loading' && menus.length === 0 ? (
-        <PageSpinner label="Loading dishes…" />
+        <PageSpinner label={t('loadingDishes')} />
       ) : menus.length === 0 ? (
-        <p className={empty}>No dishes yet. Add the first menu item.</p>
+        <p className={empty}>{t('noDishesAddFirst')}</p>
       ) : visible.length === 0 ? (
-        <p className={empty}>No dishes match that search or filter.</p>
+        <p className={empty}>{t('noDishesFilter')}</p>
       ) : view === 'list' ? (
         <div className={`${panel} overflow-x-auto`}>
           <table className={sheet}>
             <thead>
               <tr>
-                <th>Photo</th>
-                <th>Dish</th>
-                <th>Price</th>
-                <th>Status</th>
+                <th>{t('photo')}</th>
+                <th>{t('dish')}</th>
+                <th>{t('price')}</th>
+                <th>{t('status')}</th>
                 <th></th>
               </tr>
             </thead>
@@ -348,9 +351,9 @@ export function MenuAdminPage() {
                   <td>
                     <div className="flex flex-wrap gap-1">
                       <span className={pill(item.isAvailable === false ? 'cancelled' : 'available')}>
-                        {item.isAvailable === false ? 'Unavailable' : 'Available'}
+                        {item.isAvailable === false ? t('unavailable') : t('availableLabel')}
                       </span>
-                      {item.isFeatured && <span className={pill('ready')}>Featured</span>}
+                      {item.isFeatured && <span className={pill('ready')}>{t('featured')}</span>}
                     </div>
                   </td>
                   <td>
@@ -383,12 +386,12 @@ export function MenuAdminPage() {
                   </div>
                   <span className="font-serif text-xl">{money(item.price)}</span>
                 </div>
-                <p className={`${muted} text-sm`}>{item.description || 'Prepared to order.'}</p>
+                <p className={`${muted} text-sm`}>{item.description || t('preparedToOrder')}</p>
                 <div className="flex flex-wrap gap-1">
                   <span className={pill(item.isAvailable === false ? 'cancelled' : 'available')}>
-                    {item.isAvailable === false ? 'Unavailable' : 'Available'}
+                    {item.isAvailable === false ? t('unavailable') : t('availableLabel')}
                   </span>
-                  {item.isFeatured && <span className={pill('ready')}>Featured</span>}
+                  {item.isFeatured && <span className={pill('ready')}>{t('featured')}</span>}
                 </div>
                 <MenuActions item={item} onEdit={openEdit} />
               </div>
@@ -396,13 +399,13 @@ export function MenuAdminPage() {
           ))}
         </div>
       )}
-      <Dialog title={editing ? 'Edit Menu' : 'Add Menu'} open={open} onClose={closeModal}>
+      <Dialog title={editing ? t('editMenu') : t('addMenu')} open={open} onClose={closeModal}>
         <form className={stack} onSubmit={onSubmit}>
           <div className="grid gap-3 md:grid-cols-2">
-            <Field label="Name">
+            <Field label={t('name')}>
               <input value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} required />
             </Field>
-            <Field label="Price">
+            <Field label={t('price')}>
               <input
                 type="number"
                 min="0"
@@ -413,9 +416,9 @@ export function MenuAdminPage() {
               />
             </Field>
           </div>
-          <Field label="Category">
+          <Field label={t('category')}>
             <select value={form.categoryId} onChange={(event) => setForm({ ...form, categoryId: event.target.value })} required>
-              <option value="">Choose</option>
+              <option value="">{t('choose')}</option>
               {categories.map((category) => (
                 <option key={category._id} value={category._id}>
                   {category.name}
@@ -423,16 +426,16 @@ export function MenuAdminPage() {
               ))}
             </select>
           </Field>
-          <Field label="Description">
+          <Field label={t('description')}>
             <textarea value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} />
           </Field>
           {editing && (
             <div className="flex items-center gap-3">
               <MenuPhoto item={editing} className="size-16 rounded-xl" />
-              <p className={muted}>Current photo. Choose new files only if you want to replace it.</p>
+              <p className={muted}>{t('currentPhotosReplace')}</p>
             </div>
           )}
-          <Field label={editing ? 'Replace photos' : 'Photos'}>
+          <Field label={editing ? t('replacePhotos') : t('photos')}>
             <input
               key={editing?._id ?? 'new'}
               type="file"
@@ -442,11 +445,11 @@ export function MenuAdminPage() {
             />
           </Field>
           <button className={`${btn} w-fit`} disabled={saving}>
-            <ButtonBusy busy={saving} idle={editing ? 'Save changes' : 'Add Menu'} busyLabel="Saving…" />
+            <ButtonBusy busy={saving} idle={editing ? t('saveChanges') : t('addMenu')} busyLabel={t('saving')} />
           </button>
         </form>
       </Dialog>
-      <BusyOverlay show={saving} label={busyId ? 'Updating…' : 'Saving…'} />
+      <BusyOverlay show={saving} label={busyId ? t('updating') : t('saving')} />
     </div>
   )
 }

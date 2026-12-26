@@ -10,10 +10,12 @@ import { isActiveOrder, normalizeStatus, statusesFor } from '../lib/orderFlow'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { loadCatalog } from '../store/slices/catalogSlice'
 import { confirmOrderStatus } from '../store/slices/ordersSlice'
+import { orderTypeLabel, statusLabel, useI18n } from '../i18n/LanguageContext'
 import type { Order, OrderStatus } from '../types'
 import { alert, btnGhost, btnSmall, empty, kicker, muted, panel, pill, stack, title } from '../ui'
 
 export function StaffOrderDetailsPage() {
+  const { t } = useI18n()
   const { id } = useParams()
   const dispatch = useAppDispatch()
   const live = useAppSelector((state) => state.orders.orders.find((order) => order._id === id))
@@ -58,18 +60,18 @@ export function StaffOrderDetailsPage() {
     <div className={stack}>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className={kicker}>Pass</p>
-          <h2 className={title}>Order details</h2>
+          <p className={kicker}>{t('pass')}</p>
+          <h2 className={title}>{t('orderDetails')}</h2>
         </div>
         <Link className={`${btnGhost} ${btnSmall}`} to="/staff/orders">
-          Back to orders
+          {t('backToOrders')}
         </Link>
       </div>
       {(error || statusError) && <p className={alert}>{error || statusError}</p>}
       {loading ? (
-        <PageSpinner label="Loading order…" />
+        <PageSpinner label={t('loadingOrder')} />
       ) : !order ? (
-        <p className={empty}>That order could not be found.</p>
+        <p className={empty}>{t('orderNotFound')}</p>
       ) : (
         <div className={stack}>
           <article className={`${panel} ${stack}`}>
@@ -77,43 +79,43 @@ export function StaffOrderDetailsPage() {
               <div>
                 <strong className="font-serif text-2xl font-medium">{order.orderNumber}</strong>
                 <p className={`${muted} mt-1`}>
-                  {when(order.createdAt)} · {order.orderType} · {refName(order.table, 'No table')}
+                  {when(order.createdAt)} · {orderTypeLabel(t, order.orderType)} · {refName(order.table, t('noTable'))}
                 </p>
               </div>
-              <span className={pill(normalizeStatus(order))}>{normalizeStatus(order)}</span>
+              <span className={pill(normalizeStatus(order))}>{statusLabel(t, normalizeStatus(order))}</span>
             </div>
             <div className="grid gap-2 sm:grid-cols-2">
               <p>
-                <span className={muted}>Guest</span>
+                <span className={muted}>{t('guest')}</span>
                 <br />
                 {order.guestName || refName(order.customer)}
               </p>
               <p>
-                <span className={muted}>Phone</span>
+                <span className={muted}>{t('phone')}</span>
                 <br />
                 {order.guestPhone || '—'}
               </p>
               <p>
-                <span className={muted}>Table</span>
+                <span className={muted}>{t('table')}</span>
                 <br />
-                {refName(order.table, 'No table')}
+                {refName(order.table, t('noTable'))}
               </p>
               <p>
-                <span className={muted}>Type</span>
+                <span className={muted}>{t('type')}</span>
                 <br />
-                <span className="capitalize">{order.orderType}</span>
+                <span className="capitalize">{orderTypeLabel(t, order.orderType)}</span>
               </p>
             </div>
             {order.deliveryAddress?.line1 && (
               <p>
-                <span className={muted}>Delivery address</span>
+                <span className={muted}>{t('deliveryAddress')}</span>
                 <br />
                 {formatAddress(order.deliveryAddress)}
               </p>
             )}
             {order.cancelReason && <p className={alert}>{order.cancelReason}</p>}
             <label className="grid max-w-xs gap-1 text-sm">
-              <span className={muted}>Status</span>
+              <span className={muted}>{t('status')}</span>
               <div className="flex items-center gap-2">
                 <select
                   className="w-full rounded-xl border border-line bg-white px-3 py-2"
@@ -125,7 +127,7 @@ export function StaffOrderDetailsPage() {
                 >
                   {statusesFor(order.orderType).map((item) => (
                     <option key={item} value={item}>
-                      {item}
+                      {statusLabel(t, item)}
                     </option>
                   ))}
                 </select>
@@ -135,18 +137,18 @@ export function StaffOrderDetailsPage() {
           </article>
           {isActiveOrder(order) && (
             <article className={`${panel} ${stack}`}>
-              <h3 className="font-serif text-2xl font-medium">Order timeline</h3>
+              <h3 className="font-serif text-2xl font-medium">{t('orderTimeline')}</h3>
               <OrderTimeline order={order} />
             </article>
           )}
           <article className={`${panel} ${stack}`}>
-            <h3 className="font-serif text-2xl font-medium">Items</h3>
+            <h3 className="font-serif text-2xl font-medium">{t('items')}</h3>
             <OrderItems items={order.items} detailed />
             <strong className="font-serif text-3xl font-medium">{money(order.subtotal)}</strong>
           </article>
         </div>
       )}
-      <BusyOverlay show={Boolean(busyId)} label="Updating ticket…" />
+      <BusyOverlay show={Boolean(busyId)} label={t('updatingTicket')} />
     </div>
   )
 }

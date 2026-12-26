@@ -13,6 +13,7 @@ import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { setCustomer } from '../store/slices/authSlice'
 import { loadCatalog } from '../store/slices/catalogSlice'
 import { loadOrders } from '../store/slices/ordersSlice'
+import { orderTypeLabel, roleLabelKey, statusLabel, useI18n } from '../i18n/LanguageContext'
 import type { Customer, GuestMessage, GuestNotification } from '../types'
 import { alert, btn, chatBox, chatBubble, chatMeta, chatScroll, empty, kicker, muted, ok, panel, pill, stack, stats, title } from '../ui'
 
@@ -40,7 +41,24 @@ function ownerId(order: { customer?: string | { _id?: string } }) {
   return typeof order.customer === 'string' ? order.customer : order.customer?._id
 }
 
+function looksLikeSentence(value?: string) {
+  return Boolean(value && /\s/.test(value.trim()))
+}
+
+function noteTitle(t: ReturnType<typeof useI18n>['t'], note: GuestNotification) {
+  if (note.orderNumber) return t('ticketShort', { number: note.orderNumber.slice(0, 8) })
+  if (looksLikeSentence(note.title)) return note.title
+  return t('ticketShort', { number: (note.title || note.orderId).slice(0, 8) })
+}
+
+function noteBody(t: ReturnType<typeof useI18n>['t'], note: GuestNotification) {
+  if (note.status) return t('orderNowStatus', { status: statusLabel(t, note.status) })
+  if (looksLikeSentence(note.body)) return note.body
+  return t('orderNowStatus', { status: statusLabel(t, note.body) })
+}
+
 export function GuestDashboardPage() {
+  const { t } = useI18n()
   const dispatch = useAppDispatch()
   const customer = useAppSelector((state) => state.auth.customer)
   const cartCount = useAppSelector((state) => state.cart.items.reduce((sum, item) => sum + item.quantity, 0))
@@ -73,52 +91,52 @@ export function GuestDashboardPage() {
       <div className="flex flex-wrap items-center gap-4">
         <GuestPhoto customer={customer} className="size-20 overflow-hidden rounded-full border border-line" />
         <div>
-          <p className={kicker}>Guest dashboard</p>
-          <h2 className={title}>Welcome, {customer.name}</h2>
+          <p className={kicker}>{t('guestDashboard')}</p>
+          <h2 className={title}>{t('welcomeName', { name: customer.name })}</h2>
           <p className={muted}>{customer.email || customer.phone}</p>
         </div>
       </div>
       {error && <p className={alert}>{error}</p>}
       <div className={stats}>
         <article className={panel}>
-          <p className={muted}>Active orders</p>
+          <p className={muted}>{t('activeOrders')}</p>
           <strong className="font-serif text-3xl font-medium">{active.length}</strong>
         </article>
         <article className={panel}>
-          <p className={muted}>Carts</p>
+          <p className={muted}>{t('carts')}</p>
           <strong className="font-serif text-3xl font-medium">{cartCount}</strong>
         </article>
         <article className={panel}>
-          <p className={muted}>Loyalty points</p>
+          <p className={muted}>{t('loyaltyPoints')}</p>
           <strong className="font-serif text-3xl font-medium">{customer.loyaltyPoints ?? 0}</strong>
         </article>
         <article className={panel}>
-          <p className={muted}>Notifications</p>
+          <p className={muted}>{t('notifications')}</p>
           <strong className="font-serif text-3xl font-medium">{unread}</strong>
         </article>
       </div>
       <div className="flex flex-wrap gap-3">
-        <Link className={btn} to="/menu">Browse the menu</Link>
-        <Link to="/guest/orders">Your orders</Link>
-        <Link to="/guest/profile">Edit profile</Link>
+        <Link className={btn} to="/menu">{t('browseTheMenu')}</Link>
+        <Link to="/guest/orders">{t('yourOrders')}</Link>
+        <Link to="/guest/profile">{t('editProfile')}</Link>
       </div>
       <section className={stack}>
-        <h3 className="font-serif text-2xl font-medium">Latest tickets</h3>
+        <h3 className="font-serif text-2xl font-medium">{t('latestTickets')}</h3>
         {status === 'loading' && mine.length === 0 ? (
-          <PageSpinner label="Checking the pass…" />
+          <PageSpinner label={t('checkingThePass')} />
         ) : mine.length === 0 ? (
-          <p className={empty}>No tickets yet. Add a dish from the menu when you are ready.</p>
+          <p className={empty}>{t('noTicketsYet')}</p>
         ) : (
           mine.slice(0, 4).map((order) => (
             <article className={`${panel} flex flex-wrap items-center justify-between gap-3`} key={order._id}>
               <div>
                 <strong>{order.orderNumber}</strong>
-                <p className={muted}>{when(order.createdAt)} · {order.orderType}</p>
+                <p className={muted}>{when(order.createdAt)} · {orderTypeLabel(t, order.orderType)}</p>
               </div>
               <div className="flex items-center gap-3">
-                <span className={pill(normalizeStatus(order))}>{normalizeStatus(order)}</span>
+                <span className={pill(normalizeStatus(order))}>{statusLabel(t, normalizeStatus(order))}</span>
                 <strong>{money(order.subtotal)}</strong>
-                <Link to={`/guest/orders/${order._id}`}>View</Link>
+                <Link to={`/guest/orders/${order._id}`}>{t('view')}</Link>
               </div>
             </article>
           ))
@@ -129,6 +147,7 @@ export function GuestDashboardPage() {
 }
 
 export function GuestProfilePage() {
+  const { t } = useI18n()
   const dispatch = useAppDispatch()
   const customer = useAppSelector((state) => state.auth.customer)
   const [form, setForm] = useState({
@@ -203,11 +222,11 @@ export function GuestProfilePage() {
   return (
     <div className={stack}>
       <div>
-        <p className={kicker}>Guest</p>
-        <h2 className={title}>Profile</h2>
+        <p className={kicker}>{t('guest')}</p>
+        <h2 className={title}>{t('profile')}</h2>
       </div>
       {loading ? (
-        <PageSpinner label="Loading profile…" />
+        <PageSpinner label={t('loadingProfile')} />
       ) : (
         <form className={`${panel} ${stack} max-w-xl`} onSubmit={onSubmit}>
           <div className="flex flex-wrap items-center gap-4">
@@ -216,35 +235,36 @@ export function GuestProfilePage() {
             ) : (
               <GuestPhoto customer={customer} className="size-24 overflow-hidden rounded-full border border-line" />
             )}
-            <Field label="Profile picture">
+            <Field label={t('profilePicture')}>
               <input type="file" accept="image/*" onChange={(event) => setImage(event.target.files?.[0] ?? null)} />
             </Field>
           </div>
-          <Field label="Name">
+          <Field label={t('name')}>
             <input value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} required />
           </Field>
-          <Field label="Phone">
+          <Field label={t('phone')}>
             <input value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} required />
           </Field>
-          <Field label="Email">
+          <Field label={t('email')}>
             <input type="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} required />
           </Field>
-          <Field label="Notes">
-            <textarea value={form.notes} onChange={(event) => setForm({ ...form, notes: event.target.value })} placeholder="Allergies, seating preference, or a note for the house" />
+          <Field label={t('notes')}>
+            <textarea value={form.notes} onChange={(event) => setForm({ ...form, notes: event.target.value })} placeholder={t('profileNotesPlaceholder')} />
           </Field>
           {error && <p className={alert}>{error}</p>}
-          {saved && <p className={ok}>Profile saved.</p>}
+          {saved && <p className={ok}>{t('profileSaved')}</p>}
           <button className={`${btn} w-fit`} disabled={saving}>
-            <ButtonBusy busy={saving} idle="Save profile" busyLabel="Saving…" />
+            <ButtonBusy busy={saving} idle={t('saveProfile')} busyLabel={t('saving')} />
           </button>
         </form>
       )}
-      <BusyOverlay show={saving} label="Saving profile…" />
+      <BusyOverlay show={saving} label={t('savingProfile')} />
     </div>
   )
 }
 
 export function GuestMessagesPage() {
+  const { t } = useI18n()
   const [messages, setMessages] = useState<GuestMessage[]>([])
   const [body, setBody] = useState('')
   const [loading, setLoading] = useState(true)
@@ -303,17 +323,17 @@ export function GuestMessagesPage() {
   return (
     <div className={stack}>
       <div>
-        <p className={kicker}>House</p>
-        <h2 className={title}>Message</h2>
-        <p className={`${muted} mt-1`}>Send a note to the restaurant. Admin and manager can reply here.</p>
+        <p className={kicker}>{t('house')}</p>
+        <h2 className={title}>{t('message')}</h2>
+        <p className={`${muted} mt-1`}>{t('messageLead')}</p>
       </div>
       {error && <p className={alert}>{error}</p>}
       <section className={`${chatBox} max-w-3xl`}>
         <div className={chatScroll} ref={chatRef}>
           {loading ? (
-            <PageSpinner label="Loading messages…" />
+            <PageSpinner label={t('loadingMessages')} />
           ) : messages.length === 0 ? (
-            <p className={empty}>No messages yet. Write the first note below.</p>
+            <p className={empty}>{t('noMessagesYet')}</p>
           ) : (
             <div className={stack}>
               {messages.map((message) => {
@@ -322,8 +342,8 @@ export function GuestMessagesPage() {
                   <article className={chatBubble(mine)} key={message._id}>
                     <p className={chatMeta(mine)}>
                       {mine
-                        ? 'You'
-                        : `${message.staffName || 'Rue & Ember'}${message.staffRole ? ` · ${message.staffRole}` : ''}`}
+                        ? t('you')
+                        : `${message.staffName || 'Rue & Ember'}${message.staffRole ? ` · ${t(roleLabelKey(message.staffRole))}` : ''}`}
                       {' · '}
                       {when(message.createdAt)}
                     </p>
@@ -335,20 +355,21 @@ export function GuestMessagesPage() {
           )}
         </div>
         <form className={`${stack} border-t border-line p-4`} onSubmit={onSubmit}>
-          <Field label="New message">
-            <textarea value={body} onChange={(event) => setBody(event.target.value)} required placeholder="Ask about a ticket, allergy, or delivery." />
+          <Field label={t('newMessage')}>
+            <textarea value={body} onChange={(event) => setBody(event.target.value)} required placeholder={t('messagePlaceholder')} />
           </Field>
           <button className={`${btn} w-fit`} disabled={saving}>
-            <ButtonBusy busy={saving} idle="Send message" busyLabel="Sending…" />
+            <ButtonBusy busy={saving} idle={t('sendMessage')} busyLabel={t('sending')} />
           </button>
         </form>
       </section>
-      <BusyOverlay show={saving} label="Sending message…" />
+      <BusyOverlay show={saving} label={t('sendingMessage')} />
     </div>
   )
 }
 
 export function GuestNotificationsPage() {
+  const { t } = useI18n()
   const dispatch = useAppDispatch()
   const customer = useAppSelector((state) => state.auth.customer)
   const { orders, status } = useAppSelector((state) => state.orders)
@@ -376,28 +397,28 @@ export function GuestNotificationsPage() {
     <div className={stack}>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className={kicker}>Pass</p>
-          <h2 className={title}>Notification</h2>
+          <p className={kicker}>{t('pass')}</p>
+          <h2 className={title}>{t('notification')}</h2>
         </div>
         {notes.some((note) => !note.read) && (
-          <button className={btn} type="button" onClick={markRead}>Mark all read</button>
+          <button className={btn} type="button" onClick={markRead}>{t('markAllRead')}</button>
         )}
       </div>
       {status === 'loading' && notes.length === 0 ? (
-        <PageSpinner label="Loading notifications…" />
+        <PageSpinner label={t('loadingNotifications')} />
       ) : notes.length === 0 ? (
-        <p className={empty}>No notifications yet. Ticket updates will land here.</p>
+        <p className={empty}>{t('noNotifications')}</p>
       ) : (
         notes.map((note) => (
           <article className={`${panel} ${stack}`} key={note.id}>
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <strong>{note.title}</strong>
-              <span className={pill(note.status)}>{note.status}</span>
+              <strong>{noteTitle(t, note)}</strong>
+              <span className={pill(note.status)}>{statusLabel(t, note.status)}</span>
             </div>
-            <p>{note.body}</p>
+            <p>{noteBody(t, note)}</p>
             <div className="flex items-center justify-between gap-3">
-              <p className={muted}>{when(note.at)}{note.read ? '' : ' · New'}</p>
-              <Link to={`/guest/orders/${note.orderId}`}>Open ticket</Link>
+              <p className={muted}>{when(note.at)}{note.read ? '' : ` · ${t('newLabel')}`}</p>
+              <Link to={`/guest/orders/${note.orderId}`}>{t('openTicket')}</Link>
             </div>
           </article>
         ))

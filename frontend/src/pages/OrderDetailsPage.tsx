@@ -10,6 +10,7 @@ import { formatAddress, money, refName, when } from '../lib/format'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { loadCatalog } from '../store/slices/catalogSlice'
 import { guestPaths } from '../lib/guestPaths'
+import { orderTypeLabel, statusLabel, useI18n } from '../i18n/LanguageContext'
 import type { Order } from '../types'
 import { alert, btnGhost, btnSmall, empty, kicker, muted, page, panel, pill, stack, title } from '../ui'
 
@@ -18,6 +19,7 @@ function ownerId(order: Order) {
 }
 
 export function OrderDetailsPage() {
+  const { t } = useI18n()
   const { id } = useParams()
   const dispatch = useAppDispatch()
   const customer = useAppSelector((state) => state.auth.customer)
@@ -68,18 +70,18 @@ export function OrderDetailsPage() {
     <div className={page}>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className={kicker}>Tickets</p>
-          <h2 className={title}>Order details</h2>
+          <p className={kicker}>{t('tickets')}</p>
+          <h2 className={title}>{t('orderDetails')}</h2>
         </div>
         <Link className={`${btnGhost} ${btnSmall}`} to={paths.orders}>
-          Back to orders
+          {t('backToOrders')}
         </Link>
       </div>
       {error && <p className={`${alert} mt-4`}>{error}</p>}
       {loading ? (
-        <PageSpinner label="Loading order…" />
+        <PageSpinner label={t('loadingOrder')} />
       ) : !order || !allowed ? (
-        <p className={empty}>That order could not be found.</p>
+        <p className={empty}>{t('orderNotFound')}</p>
       ) : (
         <div className={`${stack} mt-4`}>
           <article className={`${panel} ${stack}`}>
@@ -87,14 +89,14 @@ export function OrderDetailsPage() {
               <div>
                 <strong className="font-serif text-2xl font-medium">{order.orderNumber}</strong>
                 <p className={`${muted} mt-1`}>
-                  {when(order.createdAt)} · {order.orderType} · {refName(order.table, 'No table')}
+                  {when(order.createdAt)} · {orderTypeLabel(t, order.orderType)} · {refName(order.table, t('noTable'))}
                 </p>
               </div>
-              <span className={pill(normalizeStatus(order))}>{normalizeStatus(order)}</span>
+              <span className={pill(normalizeStatus(order))}>{statusLabel(t, normalizeStatus(order))}</span>
             </div>
             {(order.guestName || order.guestPhone) && (
               <p>
-                {order.guestName || 'Guest'}
+                {order.guestName || t('guest')}
                 {order.guestPhone ? ` · ${order.guestPhone}` : ''}
               </p>
             )}
@@ -103,12 +105,12 @@ export function OrderDetailsPage() {
           </article>
           {isActiveOrder(order) && (
             <article className={`${panel} ${stack}`}>
-              <h3 className="font-serif text-2xl font-medium">Order timeline</h3>
+              <h3 className="font-serif text-2xl font-medium">{t('orderTimeline')}</h3>
               <OrderTimeline order={order} />
             </article>
           )}
           <article className={`${panel} ${stack}`}>
-            <h3 className="font-serif text-2xl font-medium">Items</h3>
+            <h3 className="font-serif text-2xl font-medium">{t('items')}</h3>
             <OrderItems items={order.items} detailed />
             <strong className="font-serif text-3xl font-medium">{money(order.subtotal)}</strong>
           </article>

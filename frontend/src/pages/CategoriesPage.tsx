@@ -11,6 +11,7 @@ import {
   removeCategory,
   saveCategory,
 } from '../store/slices/catalogSlice'
+import { useI18n } from '../i18n/LanguageContext'
 import type { Category } from '../types'
 import { alert, btn, btnGhost, btnSmall, empty, grid, kicker, muted, panel, pill, sheet, stack, title } from '../ui'
 
@@ -122,6 +123,7 @@ function CategoryPhoto({ category, className }: { category: Category; className:
 }
 
 function CategoryActions({ category, onEdit }: { category: Category; onEdit: (category: Category) => void }) {
+  const { t } = useI18n()
   const dispatch = useAppDispatch()
   const { saving, busyId } = useAppSelector((state) => state.catalog)
   const hidden = category.isActive === false
@@ -129,11 +131,11 @@ function CategoryActions({ category, onEdit }: { category: Category; onEdit: (ca
 
   return (
     <div className="flex items-center gap-2">
-      <IconButton label={`Edit ${category.name}`} disabled={saving} onClick={() => onEdit(category)}>
+      <IconButton label={t('editNamed', { name: category.name })} disabled={saving} onClick={() => onEdit(category)}>
         <PencilIcon />
       </IconButton>
       <IconButton
-        label={hidden ? `Show ${category.name}` : `Hide ${category.name}`}
+        label={hidden ? t('showNamed', { name: category.name }) : t('hideNamed', { name: category.name })}
         busy={rowBusy}
         disabled={saving}
         onClick={() => dispatch(saveCategory({ id: category._id, body: { isActive: hidden } }))}
@@ -141,7 +143,7 @@ function CategoryActions({ category, onEdit }: { category: Category; onEdit: (ca
         <EyeIcon off={hidden} />
       </IconButton>
       <IconButton
-        label={`Delete ${category.name}`}
+        label={t('deleteNamed', { name: category.name })}
         danger
         busy={rowBusy}
         disabled={saving}
@@ -154,6 +156,7 @@ function CategoryActions({ category, onEdit }: { category: Category; onEdit: (ca
 }
 
 export function CategoriesPage() {
+  const { t } = useI18n()
   const dispatch = useAppDispatch()
   const { categories, saving, busyId, status, error } = useAppSelector((state) => state.catalog)
   const [open, setOpen] = useState(false)
@@ -212,18 +215,18 @@ export function CategoriesPage() {
     <div className={stack}>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className={kicker}>Menu</p>
-          <h2 className={title}>Categories</h2>
+          <p className={kicker}>{t('menu')}</p>
+          <h2 className={title}>{t('categories')}</h2>
         </div>
         <div className="flex items-center gap-2">
-          <IconButton label="List view" active={view === 'list'} onClick={() => changeView('list')}>
+          <IconButton label={t('listView')} active={view === 'list'} onClick={() => changeView('list')}>
             <ListIcon />
           </IconButton>
-          <IconButton label="Card view" active={view === 'cards'} onClick={() => changeView('cards')}>
+          <IconButton label={t('cardView')} active={view === 'cards'} onClick={() => changeView('cards')}>
             <CardsIcon />
           </IconButton>
           <button className={btn} disabled={saving} onClick={openAdd}>
-            Add category
+            {t('addCategory')}
           </button>
         </div>
       </div>
@@ -231,22 +234,22 @@ export function CategoriesPage() {
         <p className={alert}>
           {error}{' '}
           <button className={`${btnGhost} ${btnSmall}`} onClick={() => dispatch(clearCatalogError())}>
-            Dismiss
+            {t('dismiss')}
           </button>
         </p>
       )}
       {status === 'loading' && categories.length === 0 ? (
-        <PageSpinner label="Loading categories…" />
+        <PageSpinner label={t('loadingCategories')} />
       ) : categories.length === 0 ? (
-        <p className={empty}>No categories yet. Add the first one to start the menu.</p>
+        <p className={empty}>{t('noCategoriesYet')}</p>
       ) : view === 'list' ? (
         <div className={`${panel} overflow-x-auto`}>
           <table className={sheet}>
             <thead>
               <tr>
-                <th>Photo</th>
-                <th>Name</th>
-                <th>Status</th>
+                <th>{t('photo')}</th>
+                <th>{t('name')}</th>
+                <th>{t('status')}</th>
                 <th></th>
               </tr>
             </thead>
@@ -262,7 +265,7 @@ export function CategoriesPage() {
                   </td>
                   <td>
                     <span className={pill(category.isActive === false ? 'cancelled' : 'available')}>
-                      {category.isActive === false ? 'Hidden' : 'Shown'}
+                      {category.isActive === false ? t('hidden') : t('shown')}
                     </span>
                   </td>
                   <td>
@@ -282,10 +285,10 @@ export function CategoriesPage() {
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <strong>{category.name}</strong>
-                    <p className={`${muted} mt-1 text-sm`}>{category.description || 'No description yet.'}</p>
+                    <p className={`${muted} mt-1 text-sm`}>{category.description || t('noDescription')}</p>
                   </div>
                   <span className={pill(category.isActive === false ? 'cancelled' : 'available')}>
-                    {category.isActive === false ? 'Hidden' : 'Shown'}
+                    {category.isActive === false ? t('hidden') : t('shown')}
                   </span>
                 </div>
                 <CategoryActions category={category} onEdit={openEdit} />
@@ -294,18 +297,18 @@ export function CategoriesPage() {
           ))}
         </div>
       )}
-      <Dialog title={editing ? 'Edit category' : 'Add category'} open={open} onClose={closeModal}>
+      <Dialog title={editing ? t('editCategory') : t('addCategory')} open={open} onClose={closeModal}>
         <form className={stack} onSubmit={onSubmit}>
-          <Field label="Name">
+          <Field label={t('name')}>
             <input value={name} onChange={(event) => setName(event.target.value)} required />
           </Field>
           {editing && (
             <div className="flex items-center gap-3">
               <CategoryPhoto category={editing} className="size-16 rounded-xl" />
-              <p className={muted}>Current photo. Choose a new file only if you want to replace it.</p>
+              <p className={muted}>{t('currentPhotoReplace')}</p>
             </div>
           )}
-          <Field label={editing ? 'Replace photo' : 'Photo'}>
+          <Field label={editing ? t('replacePhoto') : t('photo')}>
             <input
               key={editing?._id ?? 'new'}
               type="file"
@@ -314,15 +317,15 @@ export function CategoriesPage() {
               required={!editing}
             />
           </Field>
-          <Field label="Description">
+          <Field label={t('description')}>
             <textarea value={description} onChange={(event) => setDescription(event.target.value)} />
           </Field>
           <button className={`${btn} w-fit`} disabled={saving}>
-            <ButtonBusy busy={saving} idle={editing ? 'Save changes' : 'Add category'} busyLabel="Saving…" />
+            <ButtonBusy busy={saving} idle={editing ? t('saveChanges') : t('addCategory')} busyLabel={t('saving')} />
           </button>
         </form>
       </Dialog>
-      <BusyOverlay show={saving} label={busyId ? 'Updating…' : 'Saving…'} />
+      <BusyOverlay show={saving} label={busyId ? t('updating') : t('saving')} />
     </div>
   )
 }

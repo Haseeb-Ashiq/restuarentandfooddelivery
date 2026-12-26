@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { canAccess, isStaffRole, roleLabel } from '../lib/roles'
+import { canAccess, isStaffRole } from '../lib/roles'
 import type { StaffArea } from '../lib/roles'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { mediaUrl } from '../lib/format'
@@ -9,6 +9,8 @@ import { unreadGuestNotes } from '../lib/guestNotes'
 import { guestPaths } from '../lib/guestPaths'
 import { logoutCustomer, logoutStaff } from '../store/slices/authSlice'
 import { Logo } from './Logo'
+import { LanguageSwitcher } from './LanguageSwitcher'
+import { roleLabelKey, useI18n } from '../i18n/LanguageContext'
 import { alert, btnGhost, btnSmall, title } from '../ui'
 
 const SIDEBAR_KEY = 'rf_staff_sidebar'
@@ -28,21 +30,22 @@ export function SiteLayout() {
   const navigate = useNavigate()
   const signedIn = Boolean(customer?.token)
   const paths = guestPaths(signedIn)
+  const { t } = useI18n()
 
   return (
     <>
       <header className={header}>
-        <NavLink to="/" className={brand} aria-label="Rue & Ember home">
+        <NavLink to="/" className={brand} aria-label={t('home')}>
           <Logo light compact />
         </NavLink>
         <nav className={nav}>
-          <NavLink to="/menu" className={navLink}>Menu</NavLink>
-          {signedIn && <NavLink to="/guest" className={navLink}>Dashboard</NavLink>}
-          <NavLink to={paths.orders} className={navLink}>Orders</NavLink>
+          <NavLink to="/menu" className={navLink}>{t('menu')}</NavLink>
+          {signedIn && <NavLink to="/guest" className={navLink}>{t('dashboard')}</NavLink>}
+          <NavLink to={paths.orders} className={navLink}>{t('orders')}</NavLink>
           <NavLink to={paths.cart} className={`relative ${navLink}`}>
-            Cart
+            {t('cart')}
             {cartCount > 0 && (
-              <span className="absolute -top-2 -right-3 grid h-4 min-w-4 place-items-center rounded-full bg-ember px-1 text-[0.72rem] text-white">
+              <span className="absolute -top-2 -end-3 grid h-4 min-w-4 place-items-center rounded-full bg-ember px-1 text-[0.72rem] text-white">
                 {cartCount}
               </span>
             )}
@@ -57,22 +60,23 @@ export function SiteLayout() {
                   navigate('/')
                 }}
               >
-                Sign out
+                {t('signOut')}
               </button>
             </>
           ) : (
-            <NavLink to="/login" className={navLink}>Sign in</NavLink>
+            <NavLink to="/login" className={navLink}>{t('signIn')}</NavLink>
           )}
-          <NavLink to="/staff" className={navLink}>Staff</NavLink>
+          <NavLink to="/staff" className={navLink}>{t('staff')}</NavLink>
+          <LanguageSwitcher light />
         </nav>
       </header>
       <Outlet />
       <footer className="flex justify-between gap-4 border-t border-line px-[4vw] py-8 text-bark">
         <span className="inline-flex items-center gap-3">
           <Logo size="sm" />
-          <span>supper from five</span>
+          <span>{t('supperFromFive')}</span>
         </span>
-        <span>12 Lantern Street</span>
+        <span>{t('lanternStreet')}</span>
       </footer>
     </>
   )
@@ -182,17 +186,18 @@ export function StaffLayout() {
   const [collapsed, setCollapsed] = useState(readSidebarCollapsed)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [desktop, setDesktop] = useState(() => window.matchMedia('(min-width: 1024px)').matches)
+  const { t } = useI18n()
   const links: [string, string, StaffArea][] = [
-    ['/staff', 'Dashboard', 'dashboard'],
-    ['/staff/ticket', 'New ticket', 'ticket'],
-    ['/staff/categories', 'Categories', 'categories'],
-    ['/staff/menu', 'Menu', 'menu'],
-    ['/staff/tables', 'Tables', 'tables'],
-    ['/staff/orders', 'Orders', 'orders'],
-    ['/staff/customers', 'Guests', 'guests'],
-    ['/staff/team', 'Team', 'team'],
-    ['/staff/messages', 'Message', 'messages'],
-    ['/staff/reports', 'Reports', 'reports'],
+    ['/staff', t('dashboard'), 'dashboard'],
+    ['/staff/ticket', t('newTicket'), 'ticket'],
+    ['/staff/categories', t('categories'), 'categories'],
+    ['/staff/menu', t('menu'), 'menu'],
+    ['/staff/tables', t('tables'), 'tables'],
+    ['/staff/orders', t('orders'), 'orders'],
+    ['/staff/customers', t('guests'), 'guests'],
+    ['/staff/team', t('team'), 'team'],
+    ['/staff/messages', t('message'), 'messages'],
+    ['/staff/reports', t('reports'), 'reports'],
   ]
   const visible = links.filter(([, , area]) => canAccess(staff?.role, area))
   const labelsVisible = desktop ? !collapsed : true
@@ -229,18 +234,19 @@ export function StaffLayout() {
           <button
             type="button"
             className="grid size-10 place-items-center rounded-full border border-[#f6efe4]/40 text-[#f6efe4]"
-            aria-label={desktop ? (collapsed ? 'Expand sidebar' : 'Collapse sidebar') : mobileOpen ? 'Close sidebar' : 'Open sidebar'}
+            aria-label={desktop ? (collapsed ? t('expandSidebar') : t('collapseSidebar')) : mobileOpen ? t('closeSidebar') : t('openSidebar')}
             aria-expanded={sidebarOpen}
             onClick={toggleSidebar}
           >
             <MenuToggleIcon />
           </button>
-          <NavLink to="/" className={brand} aria-label="Rue & Ember home">
+          <NavLink to="/" className={brand} aria-label={t('home')}>
             <Logo light compact />
           </NavLink>
         </div>
         <div className={nav}>
-          <span className="hidden text-[#f6efe4]/80 sm:inline">{staff?.name} · {roleLabel(staff?.role)}</span>
+          <span className="hidden text-[#f6efe4]/80 sm:inline">{staff?.name} · {t(roleLabelKey(staff?.role))}</span>
+          <LanguageSwitcher light />
           <button
             className={ghostOnDark}
             onClick={() => {
@@ -248,7 +254,7 @@ export function StaffLayout() {
               navigate('/staff/login')
             }}
           >
-            Sign out
+            {t('signOut')}
           </button>
         </div>
       </header>
@@ -257,13 +263,13 @@ export function StaffLayout() {
           <button
             type="button"
             className="absolute inset-0 z-10 bg-ink/45 lg:hidden"
-            aria-label="Close sidebar"
+            aria-label={t('closeSidebar')}
             onClick={() => setMobileOpen(false)}
           />
         )}
         <aside
-          className={`absolute inset-y-0 left-0 z-20 flex flex-col gap-1 overflow-auto bg-[#241c18] p-3 text-[#f4ece3] transition-[width,transform] lg:static lg:translate-x-0 ${
-            mobileOpen ? 'translate-x-0' : '-translate-x-full'
+          className={`absolute inset-y-0 start-0 z-20 flex flex-col gap-1 overflow-auto bg-[#241c18] p-3 text-[#f4ece3] transition-[width,transform] lg:static lg:translate-x-0 rtl:lg:translate-x-0 ${
+            mobileOpen ? 'translate-x-0' : 'max-lg:-translate-x-full max-lg:rtl:translate-x-full'
           } ${collapsed ? 'w-[220px] lg:w-[76px]' : 'w-[220px]'}`}
         >
           <div className={`mb-2 flex items-center px-2 py-2 ${labelsVisible ? '' : 'justify-center px-0'}`}>
@@ -290,7 +296,7 @@ export function StaffLayout() {
         <main className="min-h-0 min-w-0 flex-1 overflow-auto px-6 py-6 pb-12">
           {staff?.isActive === false && (
             <p className={`${alert} mb-4`}>
-              This account is still marked inactive. An admin can activate it from Team. The API still accepts the login.
+              {t('inactiveAccount')}
             </p>
           )}
           <Outlet />
@@ -379,13 +385,14 @@ export function GuestLayout() {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [desktop, setDesktop] = useState(() => window.matchMedia('(min-width: 1024px)').matches)
   const [unread, setUnread] = useState(() => (customer?._id ? unreadGuestNotes(customer._id) : 0))
+  const { t } = useI18n()
   const links: [string, string, GuestArea][] = [
-    ['/guest', 'Dashboard', 'dashboard'],
-    ['/guest/orders', 'Orders', 'orders'],
-    ['/guest/cart', 'Carts', 'carts'],
-    ['/guest/profile', 'Profile', 'profile'],
-    ['/guest/messages', 'Message', 'message'],
-    ['/guest/notifications', 'Notification', 'notification'],
+    ['/guest', t('dashboard'), 'dashboard'],
+    ['/guest/orders', t('orders'), 'orders'],
+    ['/guest/cart', t('carts'), 'carts'],
+    ['/guest/profile', t('profile'), 'profile'],
+    ['/guest/messages', t('message'), 'message'],
+    ['/guest/notifications', t('notification'), 'notification'],
   ]
   const labelsVisible = desktop ? !collapsed : true
   const sidebarOpen = desktop ? !collapsed : mobileOpen
@@ -432,24 +439,25 @@ export function GuestLayout() {
           <button
             type="button"
             className="grid size-10 place-items-center rounded-full border border-[#f6efe4]/40 text-[#f6efe4]"
-            aria-label={desktop ? (collapsed ? 'Expand sidebar' : 'Collapse sidebar') : mobileOpen ? 'Close sidebar' : 'Open sidebar'}
+            aria-label={desktop ? (collapsed ? t('expandSidebar') : t('collapseSidebar')) : mobileOpen ? t('closeSidebar') : t('openSidebar')}
             aria-expanded={sidebarOpen}
             onClick={toggleSidebar}
           >
             <MenuToggleIcon />
           </button>
-          <NavLink to="/" className={brand} aria-label="Rue & Ember home">
+          <NavLink to="/" className={brand} aria-label={t('home')}>
             <Logo light compact />
           </NavLink>
         </div>
         <div className={nav}>
-          <NavLink to="/menu" className={navLink}>Menu</NavLink>
+          <NavLink to="/menu" className={navLink}>{t('menu')}</NavLink>
           {customer && (
             <span className="hidden items-center gap-2 text-[#f6efe4]/80 sm:flex">
               <GuestAvatar name={customer.name} url={customer.image?.url} />
               {customer.name}
             </span>
           )}
+          <LanguageSwitcher light />
           <button
             className={ghostOnDark}
             onClick={() => {
@@ -457,7 +465,7 @@ export function GuestLayout() {
               navigate('/')
             }}
           >
-            Sign out
+            {t('signOut')}
           </button>
         </div>
       </header>
@@ -466,13 +474,13 @@ export function GuestLayout() {
           <button
             type="button"
             className="absolute inset-0 z-10 bg-ink/45 lg:hidden"
-            aria-label="Close sidebar"
+            aria-label={t('closeSidebar')}
             onClick={() => setMobileOpen(false)}
           />
         )}
         <aside
-          className={`absolute inset-y-0 left-0 z-20 flex flex-col gap-1 overflow-auto bg-[#241c18] p-3 text-[#f4ece3] transition-[width,transform] lg:static lg:translate-x-0 ${
-            mobileOpen ? 'translate-x-0' : '-translate-x-full'
+          className={`absolute inset-y-0 start-0 z-20 flex flex-col gap-1 overflow-auto bg-[#241c18] p-3 text-[#f4ece3] transition-[width,transform] lg:static lg:translate-x-0 rtl:lg:translate-x-0 ${
+            mobileOpen ? 'translate-x-0' : 'max-lg:-translate-x-full max-lg:rtl:translate-x-full'
           } ${collapsed ? 'w-[220px] lg:w-[76px]' : 'w-[220px]'}`}
         >
           <div className={`mb-2 flex items-center px-2 py-2 ${labelsVisible ? '' : 'justify-center px-0'}`}>
@@ -494,12 +502,12 @@ export function GuestLayout() {
               <span className="relative">
                 <GuestNavIcon area={area} />
                 {area === 'carts' && cartCount > 0 && (
-                  <span className="absolute -top-1.5 -right-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-ember px-1 text-[0.65rem] text-white">
+                  <span className="absolute -top-1.5 -end-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-ember px-1 text-[0.65rem] text-white">
                     {cartCount}
                   </span>
                 )}
                 {area === 'notification' && unread > 0 && (
-                  <span className="absolute -top-1.5 -right-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-ember px-1 text-[0.65rem] text-white">
+                  <span className="absolute -top-1.5 -end-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-ember px-1 text-[0.65rem] text-white">
                     {unread}
                   </span>
                 )}
@@ -537,6 +545,13 @@ export function RequireArea({ area, children }: { area: StaffArea; children: Rea
   return children
 }
 
+function DialogClose({ onClose }: { onClose: () => void }) {
+  const { t } = useI18n()
+  return (
+    <button className={`${btnGhost} ${btnSmall}`} onClick={onClose}>{t('close')}</button>
+  )
+}
+
 export function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="grid gap-1 text-sm [&_input]:w-full [&_input]:rounded-xl [&_input]:border [&_input]:border-line [&_input]:bg-white [&_input]:px-3 [&_input]:py-2.5 [&_select]:w-full [&_select]:rounded-xl [&_select]:border [&_select]:border-line [&_select]:bg-white [&_select]:px-3 [&_select]:py-2.5 [&_span]:text-bark [&_textarea]:min-h-20 [&_textarea]:w-full [&_textarea]:resize-y [&_textarea]:rounded-xl [&_textarea]:border [&_textarea]:border-line [&_textarea]:bg-white [&_textarea]:px-3 [&_textarea]:py-2.5">
@@ -563,7 +578,7 @@ export function Dialog({
       <div className="w-full max-w-lg rounded-2xl bg-paper p-4" onClick={(event) => event.stopPropagation()}>
         <div className="mb-3 flex items-center justify-between gap-3">
           <h2 className={title}>{heading}</h2>
-          <button className={`${btnGhost} ${btnSmall}`} onClick={onClose}>Close</button>
+          <DialogClose onClose={onClose} />
         </div>
         {children}
       </div>

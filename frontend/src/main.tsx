@@ -4,14 +4,21 @@ import { Provider } from 'react-redux'
 import { BrowserRouter } from 'react-router-dom'
 import App from './App.tsx'
 import { store } from './store'
+import { LanguageProvider } from './i18n/LanguageContext'
+import { setFormatLocale } from './lib/format'
+import { readStoredLanguage } from './i18n/LanguageContext'
 import './index.css'
+
+setFormatLocale(readStoredLanguage())
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <Provider store={store}>
-      <BrowserRouter>
-        <App />
-      </BrowserRouter>
+      <LanguageProvider>
+        <BrowserRouter>
+          <App />
+        </BrowserRouter>
+      </LanguageProvider>
     </Provider>
   </StrictMode>,
 )

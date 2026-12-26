@@ -7,6 +7,7 @@ import { BusyOverlay, ButtonBusy, PageSpinner } from '../components/Spinner'
 import { mediaUrl, when } from '../lib/format'
 import { socket } from '../lib/socket'
 import { useAppSelector } from '../store/hooks'
+import { roleLabelKey, useI18n } from '../i18n/LanguageContext'
 import type { Customer, GuestMessage, GuestMessageThread } from '../types'
 import { alert, btn, chatBox, chatBubble, chatMeta, chatScroll, empty, kicker, muted, panel, stack, title } from '../ui'
 
@@ -23,6 +24,7 @@ function GuestFace({ name, url }: { name?: string; url?: string }) {
 }
 
 export function StaffMessagesPage() {
+  const { t } = useI18n()
   const staff = useAppSelector((state) => state.auth.staff)
   const canReply = staff?.role === 'admin' || staff?.role === 'manager'
   const [threads, setThreads] = useState<GuestMessageThread[]>([])
@@ -141,30 +143,30 @@ export function StaffMessagesPage() {
   return (
     <div className={stack}>
       <div>
-        <p className={kicker}>House</p>
-        <h2 className={title}>Message</h2>
-        <p className={`${muted} mt-1`}>Read guest notes and reply. Only admin and manager can send a reply.</p>
+        <p className={kicker}>{t('house')}</p>
+        <h2 className={title}>{t('message')}</h2>
+        <p className={`${muted} mt-1`}>{t('staffMessageLead')}</p>
       </div>
       {error && <p className={alert}>{error}</p>}
       {loading ? (
-        <PageSpinner label="Loading messages…" />
+        <PageSpinner label={t('loadingMessages')} />
       ) : threads.length === 0 ? (
-        <p className={empty}>No guest messages yet.</p>
+        <p className={empty}>{t('noGuestMessages')}</p>
       ) : (
         <div className="grid items-start gap-4 lg:grid-cols-[minmax(16rem,0.75fr)_minmax(0,1.5fr)]">
-          <div className={`${stack} max-h-[min(32rem,62vh)] overflow-y-auto pr-1`}>
+          <div className={`${stack} max-h-[min(32rem,62vh)] overflow-y-auto pe-1`}>
             {threads.map((thread) => (
               <button
                 type="button"
                 key={thread.customerId}
-                className={`${panel} flex w-full items-start gap-3 text-left ${
+                className={`${panel} flex w-full items-start gap-3 text-start ${
                   selectedId === thread.customerId ? 'border-ink' : ''
                 }`}
                 onClick={() => setSelectedId(thread.customerId)}
               >
                 <GuestFace name={thread.name} url={thread.image?.url} />
                 <span className="min-w-0 flex-1">
-                  <strong>{thread.name || 'Guest'}</strong>
+                  <strong>{thread.name || t('guest')}</strong>
                   <span className={`${muted} mt-1 block truncate`}>{thread.lastMessage}</span>
                   <span className={`${muted} mt-1 block text-sm`}>{when(thread.lastAt)}</span>
                 </span>
@@ -174,11 +176,11 @@ export function StaffMessagesPage() {
           <section className={chatBox}>
             {threadLoading ? (
               <div className={chatScroll}>
-                <PageSpinner label="Opening thread…" />
+                <PageSpinner label={t('openingThread')} />
               </div>
             ) : !guest ? (
               <div className={chatScroll}>
-                <p className={empty}>Choose a guest to read the thread.</p>
+                <p className={empty}>{t('chooseGuestThread')}</p>
               </div>
             ) : (
               <>
@@ -197,7 +199,7 @@ export function StaffMessagesPage() {
                         <article className={chatBubble(mine)} key={message._id}>
                           <p className={chatMeta(mine)}>
                             {mine
-                              ? `${message.staffName || 'You'}${message.staffRole ? ` · ${message.staffRole}` : ''}`
+                              ? `${message.staffName || t('you')}${message.staffRole ? ` · ${t(roleLabelKey(message.staffRole))}` : ''}`
                               : guest.name}
                             {' · '}
                             {when(message.createdAt)}
@@ -210,27 +212,27 @@ export function StaffMessagesPage() {
                 </div>
                 {canReply ? (
                   <form className={`${stack} border-t border-line p-4`} onSubmit={onSubmit}>
-                    <Field label="Reply">
+                    <Field label={t('reply')}>
                       <textarea
                         value={body}
                         onChange={(event) => setBody(event.target.value)}
                         required
-                        placeholder="Write a reply to this guest."
+                        placeholder={t('replyPlaceholder')}
                       />
                     </Field>
                     <button className={`${btn} w-fit`} disabled={saving}>
-                      <ButtonBusy busy={saving} idle="Send reply" busyLabel="Sending…" />
+                      <ButtonBusy busy={saving} idle={t('sendReply')} busyLabel={t('sending')} />
                     </button>
                   </form>
                 ) : (
-                  <p className={`${muted} border-t border-line p-4`}>Only admin and manager can reply.</p>
+                  <p className={`${muted} border-t border-line p-4`}>{t('adminManagerOnly')}</p>
                 )}
               </>
             )}
           </section>
         </div>
       )}
-      <BusyOverlay show={saving} label="Sending reply…" />
+      <BusyOverlay show={saving} label={t('sendingReply')} />
     </div>
   )
 }

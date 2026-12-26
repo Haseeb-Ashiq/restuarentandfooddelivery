@@ -1,6 +1,24 @@
 import { jsPDF } from 'jspdf'
 import { money } from './format'
+import { readStoredLanguage } from '../i18n/LanguageContext'
+import { dictionaries, type MessageKey } from '../i18n/messages'
 import type { MonthChart, SalesPoint, SalesReport } from '../types'
+
+type Vars = Record<string, string | number>
+
+function t(key: MessageKey, vars?: Vars) {
+  const lang = readStoredLanguage()
+  const template = dictionaries[lang][key] ?? dictionaries.en[key]
+  if (!vars) return template
+  return template.replace(/\{(\w+)\}/g, (_, name: string) => String(vars[name] ?? ''))
+}
+
+function orderTypeText(type?: string) {
+  if (type === 'delivery') return t('delivery')
+  if (type === 'takeaway') return t('takeaway')
+  if (type === 'dine-in') return t('dineIn')
+  return type || ''
+}
 
 interface PdfSlice {
   label: string
@@ -33,7 +51,7 @@ function compactMoney(value: number) {
 }
 
 function ticketLabel(count: number) {
-  return `${count} ${count === 1 ? 'ticket' : 'tickets'}`
+  return `${count} ${count === 1 ? t('ticketOne') : t('ticketMany')}`
 }
 
 async function loadLogoDataUrl() {
@@ -59,9 +77,9 @@ function drawHeader(doc: jsPDF, report: SalesReport, logoDataUrl?: string | null
   if (logoDataUrl) doc.addImage(logoDataUrl, 'PNG', 28, 12, 40, 40)
   doc.setTextColor(246, 239, 228)
   doc.setFontSize(18)
-  doc.text('Rue & Ember sales report', logoDataUrl ? 78 : 40, 30)
+  doc.text(t('salesReport'), logoDataUrl ? 78 : 40, 30)
   doc.setFontSize(11)
-  doc.text(`${report.from} to ${report.to}`, logoDataUrl ? 78 : 40, 48)
+  doc.text(`${report.from} ${t('to')} ${report.to}`, logoDataUrl ? 78 : 40, 48)
 }
 
 function ensureSpace(doc: jsPDF, report: SalesReport, y: number, needed: number, logoDataUrl?: string | null) {
@@ -117,7 +135,7 @@ function drawPie(doc: jsPDF, slices: PdfSlice[], cx: number, cy: number, radius:
   if (total === 0) {
     doc.setTextColor(109, 94, 82)
     doc.setFontSize(10)
-    doc.text('No orders.', cx, cy, { align: 'center' })
+    doc.text(t('noOrders'), cx, cy, { align: 'center' })
     return
   }
 
@@ -173,15 +191,15 @@ function drawMonthRevenueTable(doc: jsPDF, points: SalesPoint[], x: number, y: n
   if (soldDays.length === 0) {
     doc.setTextColor(109, 94, 82)
     doc.setFontSize(10)
-    doc.text('No sales in this month of the selected range.', x, y)
+    doc.text(t('noSalesMonth'), x, y)
     return y + 18
   }
 
   doc.setFontSize(9)
   doc.setTextColor(109, 94, 82)
-  doc.text('Day', x, y)
-  doc.text('Revenue', x + 70, y)
-  doc.text('Tickets', x + 160, y)
+  doc.text(t('day'), x, y)
+  doc.text(t('revenue'), x + 70, y)
+  doc.text(t('tickets'), x + 160, y)
   let rowY = y + 14
   soldDays.forEach((point) => {
     doc.setTextColor(28, 20, 16)
@@ -197,12 +215,12 @@ function drawMonthRevenueTable(doc: jsPDF, points: SalesPoint[], x: number, y: n
 function monthOutcomeSlices(month: MonthChart): PdfSlice[] {
   return [
     {
-      label: 'Completed',
+      label: t('completed'),
       value: month.statusBreakdown?.find((item) => item.status === 'completed')?.orders ?? 0,
       color: hexToRgb('#2f6b45'),
     },
     {
-      label: 'Cancelled',
+      label: t('cancelled'),
       value: month.statusBreakdown?.find((item) => item.status === 'cancelled')?.orders ?? 0,
       color: hexToRgb('#9d2c2c'),
     },
@@ -211,7 +229,7 @@ function monthOutcomeSlices(month: MonthChart): PdfSlice[] {
 
 function monthTypeSlices(month: MonthChart): PdfSlice[] {
   return (month.typeBreakdown ?? []).map((item) => ({
-    label: item.orderType,
+    label: orderTypeText(item.orderType),
     value: item.orders,
     color: hexToRgb(item.orderType === 'dine-in' ? '#c4512c' : item.orderType === 'takeaway' ? '#c47a2c' : '#24456d'),
   }))
@@ -226,14 +244,14 @@ function drawMonthChart(doc: jsPDF, report: SalesReport, month: MonthChart, star
   doc.text(month.label, 40, y)
   doc.setFontSize(11)
   doc.setTextColor(109, 94, 82)
-  doc.text('Month revenue', pageWidth - 40, y - 10, { align: 'right' })
+  doc.text(t('monthRevenue'), pageWidth - 40, y - 10, { align: 'right' })
   doc.setTextColor(28, 20, 16)
   doc.setFontSize(16)
   doc.text(money(month.revenue), pageWidth - 40, y + 8, { align: 'right' })
   doc.setFontSize(10)
   doc.setTextColor(109, 94, 82)
   doc.text(ticketLabel(month.orders), pageWidth - 40, y + 22, { align: 'right' })
-  doc.text('Daily revenue for the days in this range.', 40, y + 18)
+  doc.text(t('dailyRevenueRange'), 40, y + 18)
 
   const chartTop = y + 36
   const showValues = month.dailySales.length <= 16
@@ -253,8 +271,8 @@ function drawMonthChart(doc: jsPDF, report: SalesReport, month: MonthChart, star
   const typeSlices = monthTypeSlices(month)
   doc.setTextColor(28, 20, 16)
   doc.setFontSize(12)
-  doc.text('Completed vs cancelled', 40, y)
-  doc.text('Order type', 330, y)
+  doc.text(t('completedVsCancelled'), 40, y)
+  doc.text(t('orderType'), 330, y)
   drawPie(doc, outcomeSlices, 92, y + 78, 46)
   drawLegend(doc, outcomeSlices, 150, y + 62)
   drawPie(doc, typeSlices, 372, y + 78, 46)
@@ -270,23 +288,30 @@ export async function downloadSalesReport(report: SalesReport) {
 
   doc.setTextColor(109, 94, 82)
   doc.setFontSize(11)
-  doc.text('Total revenue', 40, 96)
+  doc.text(t('totalRevenue'), 40, 96)
   doc.setTextColor(28, 20, 16)
   doc.setFontSize(26)
   doc.text(money(report.revenue), 40, 124)
   doc.setFontSize(11)
   doc.setTextColor(109, 94, 82)
-  doc.text(`${report.orders} tickets, cancelled orders excluded`, 40, 144)
+  doc.text(
+    t('ticketsCancelledExcluded', {
+      count: report.orders,
+      tickets: report.orders === 1 ? t('ticketOne') : t('ticketMany'),
+    }),
+    40,
+    144,
+  )
 
   doc.setTextColor(28, 20, 16)
   doc.setFontSize(14)
-  doc.text('Total revenue', 40, 176)
+  doc.text(t('totalRevenue'), 40, 176)
   doc.setFontSize(10)
   doc.setTextColor(109, 94, 82)
-  doc.text('One bar for the selected range.', 40, 192)
+  doc.text(t('oneBarRange'), 40, 192)
   drawBars(
     doc,
-    [{ label: `${report.from} to ${report.to}`, revenue: report.revenue, orders: report.orders }],
+    [{ label: `${report.from} ${t('to')} ${report.to}`, revenue: report.revenue, orders: report.orders }],
     40,
     206,
     pageWidth - 80,
@@ -296,24 +321,24 @@ export async function downloadSalesReport(report: SalesReport) {
   const completed = report.statusBreakdown.find((item) => item.status === 'completed')?.orders ?? 0
   const cancelled = report.statusBreakdown.find((item) => item.status === 'cancelled')?.orders ?? 0
   const outcomeSlices: PdfSlice[] = [
-    { label: 'Completed', value: completed, color: hexToRgb('#2f6b45') },
-    { label: 'Cancelled', value: cancelled, color: hexToRgb('#9d2c2c') },
+    { label: t('completed'), value: completed, color: hexToRgb('#2f6b45') },
+    { label: t('cancelled'), value: cancelled, color: hexToRgb('#9d2c2c') },
   ]
   const typeSlices: PdfSlice[] = report.typeBreakdown.map((item) => ({
-    label: item.orderType,
+    label: orderTypeText(item.orderType),
     value: item.orders,
     color: hexToRgb(item.orderType === 'dine-in' ? '#c4512c' : item.orderType === 'takeaway' ? '#c47a2c' : '#24456d'),
   }))
 
   doc.setTextColor(28, 20, 16)
   doc.setFontSize(14)
-  doc.text('Completed vs cancelled', 40, 372)
+  doc.text(t('completedVsCancelled'), 40, 372)
   drawPie(doc, outcomeSlices, 92, 455, 48)
   drawLegend(doc, outcomeSlices, 150, 438)
 
   doc.setFontSize(14)
   doc.setTextColor(28, 20, 16)
-  doc.text('Order type', 330, 372)
+  doc.text(t('orderType'), 330, 372)
   drawPie(doc, typeSlices, 372, 455, 48)
   drawLegend(doc, typeSlices, 430, 430)
 
@@ -323,10 +348,10 @@ export async function downloadSalesReport(report: SalesReport) {
     y = ensureSpace(doc, report, y, 306, logoDataUrl)
     doc.setTextColor(28, 20, 16)
     doc.setFontSize(16)
-    doc.text('Month charts', 40, y)
+    doc.text(t('monthCharts'), 40, y)
     doc.setFontSize(10)
     doc.setTextColor(109, 94, 82)
-    doc.text('Each month in the selected range, with that month’s revenue and pie charts.', 40, y + 16)
+    doc.text(t('monthChartsLead'), 40, y + 16)
     y += 40
     months.forEach((month) => {
       y = drawMonthChart(doc, report, month, y, logoDataUrl)

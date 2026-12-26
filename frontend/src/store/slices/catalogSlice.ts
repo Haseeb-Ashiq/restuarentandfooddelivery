@@ -15,7 +15,13 @@ import {
   updateTable,
 } from '../../api/restaurant'
 import { errorMessage } from '../../api/client'
+import { dictionaries } from '../../i18n/messages'
+import { readStoredLanguage } from '../../i18n/LanguageContext'
 import type { Category, DiningTable, MenuItem } from '../../types'
+
+function translateCatalog(key: 'couldNotLoadMenu') {
+  return dictionaries[readStoredLanguage()][key]
+}
 
 interface CatalogState {
   categories: Category[]
@@ -200,7 +206,7 @@ const catalogSlice = createSlice({
       })
       .addCase(loadCatalog.rejected, (state, action) => {
         state.status = 'idle'
-        state.error = String(action.payload ?? 'Could not load the menu')
+        state.error = String(action.payload ?? translateCatalog('couldNotLoadMenu'))
       })
       .addCase(createCategory.pending, (state) => {
         markBusy(state)

@@ -8,8 +8,10 @@ import { addToCart } from '../store/slices/cartSlice'
 import { loadCatalog } from '../store/slices/catalogSlice'
 import type { MenuItem } from '../types'
 import { alert, btn, btnGhost, chip, control, display, empty, grid, kicker, muted, page, title } from '../ui'
+import { useI18n } from '../i18n/LanguageContext'
 
 function DishCard({ item, categoryName, index = 0 }: { item: MenuItem; categoryName?: string; index?: number }) {
+  const { t } = useI18n()
   const dispatch = useAppDispatch()
   const photo = mediaUrl(item.images?.[0])
   const [failed, setFailed] = useState(false)
@@ -32,8 +34,8 @@ function DishCard({ item, categoryName, index = 0 }: { item: MenuItem; categoryN
           <div className="grid h-full place-items-center font-serif text-3xl text-ink-soft">{item.name.slice(0, 1)}</div>
         )}
         {item.isFeatured && (
-          <span className="absolute top-3 left-3 rounded-full bg-ink/80 px-2.5 py-1 text-[0.7rem] font-medium tracking-wide text-cream backdrop-blur-sm">
-            Featured
+          <span className="absolute top-3 start-3 rounded-full bg-ink/80 px-2.5 py-1 text-[0.7rem] font-medium tracking-wide text-cream backdrop-blur-sm">
+            {t('featured')}
           </span>
         )}
       </div>
@@ -42,8 +44,8 @@ function DishCard({ item, categoryName, index = 0 }: { item: MenuItem; categoryN
           <strong>{item.name}</strong>
           <span className="font-serif text-xl">{money(item.price)}</span>
         </div>
-        <p className={muted}>{categoryName || 'Kitchen'}</p>
-        <p>{item.description || 'Prepared to order.'}</p>
+        <p className={muted}>{categoryName || t('kitchen')}</p>
+        <p>{item.description || t('preparedToOrder')}</p>
         <button
           className={`${btn} mt-auto transition duration-200 hover:bg-ember-deep`}
           disabled={item.isAvailable === false}
@@ -58,7 +60,7 @@ function DishCard({ item, categoryName, index = 0 }: { item: MenuItem; categoryN
             )
           }
         >
-          {item.isAvailable === false ? 'Sold out' : 'Add to cart'}
+          {item.isAvailable === false ? t('soldOut') : t('addToCart')}
         </button>
       </div>
     </article>
@@ -66,6 +68,7 @@ function DishCard({ item, categoryName, index = 0 }: { item: MenuItem; categoryN
 }
 
 export function HomePage() {
+  const { t } = useI18n()
   const dispatch = useAppDispatch()
   const { menus, categories, status, error } = useAppSelector((state) => state.catalog)
 
@@ -81,22 +84,22 @@ export function HomePage() {
       <section className="grid items-end gap-10 py-6 pb-10 lg:grid-cols-[1.15fr_0.85fr]">
         <div>
           <Logo size="lg" className="mb-5" />
-          <p className={kicker}>Dining room · open tonight</p>
-          <h1 className={display}>Supper, with the lights low.</h1>
+          <p className={kicker}>{t('diningRoomOpen')}</p>
+          <h1 className={display}>{t('homeHeadline')}</h1>
           <p className="max-w-xl text-lg text-ink-soft">
-            Wood fire, a short menu, and tables that stay yours for the evening. Order for the room, the counter, or the walk home.
+            {t('homeLead')}
           </p>
           <div className="mt-6 flex flex-wrap gap-3">
-            <Link className={btn} to="/menu">See the menu</Link>
-            <Link className={btnGhost} to="/register">Keep a guest profile</Link>
+            <Link className={btn} to="/menu">{t('seeTheMenu')}</Link>
+            <Link className={btnGhost} to="/register">{t('keepGuestProfile')}</Link>
           </div>
         </div>
         <aside className="flex min-h-70 flex-col justify-between rounded-[1.6rem] bg-ink bg-[radial-gradient(circle_at_80%_10%,rgba(232,176,92,0.45),transparent_32%),linear-gradient(160deg,#2a211c,#1c1410_60%)] p-6 text-[#f7f1e8]">
-          <p className={`${kicker} text-gold`}>Tonight</p>
-          <strong className="font-serif text-3xl font-medium">First seating at five. Last plates at ten.</strong>
+          <p className={`${kicker} text-gold`}>{t('tonight')}</p>
+          <strong className="font-serif text-3xl font-medium">{t('seatingHours')}</strong>
           <div className="grid gap-1 text-[0.95rem] opacity-85">
-            <span>Dine-in · takeaway · delivery</span>
-            <span>Kitchen closes when the fire does</span>
+            <span>{t('serviceModes')}</span>
+            <span>{t('kitchenCloses')}</span>
           </div>
         </aside>
       </section>
@@ -104,13 +107,13 @@ export function HomePage() {
       {error && <p className={alert}>{error}</p>}
 
       <div className="mt-6 mb-4 flex items-end justify-between gap-4">
-        <h2 className={title}>From the pass</h2>
-        <Link to="/menu">Full menu</Link>
+        <h2 className={title}>{t('fromThePass')}</h2>
+        <Link to="/menu">{t('fullMenu')}</Link>
       </div>
       {status === 'loading' && menus.length === 0 ? (
-        <PageSpinner label="Setting the table…" />
+        <PageSpinner label={t('settingTheTable')} />
       ) : featured.length === 0 ? (
-        <p className={empty}>The kitchen has not posted dishes yet. Add them from the staff floor.</p>
+        <p className={empty}>{t('noDishesYet')}</p>
       ) : (
         <div className={grid}>
           {featured.map((item, index) => (
@@ -131,6 +134,7 @@ function menuHref(category: string, query: string) {
 }
 
 export function MenuPage() {
+  const { t } = useI18n()
   const dispatch = useAppDispatch()
   const { menus, categories, error, status } = useAppSelector((state) => state.catalog)
   const [params, setParams] = useSearchParams()
@@ -161,19 +165,19 @@ export function MenuPage() {
       <div className="mb-4 flex flex-wrap items-end justify-between gap-4">
         <div>
           <Logo size="sm" className="mb-3" />
-          <p className={kicker}>The card</p>
-          <h2 className={title}>What the kitchen is cooking</h2>
+          <p className={kicker}>{t('theCard')}</p>
+          <h2 className={title}>{t('kitchenCooking')}</h2>
         </div>
         <input
           className={`${control} max-w-60`}
           value={query}
           onChange={(event) => updateQuery(event.target.value)}
-          placeholder="Search dishes"
-          aria-label="Search dishes"
+          placeholder={t('searchDishes')}
+          aria-label={t('searchDishes')}
         />
       </div>
       <div className="mb-4 flex flex-wrap gap-2">
-        <Link className={chip(filter === 'all')} to={menuHref('all', query)}>All</Link>
+        <Link className={chip(filter === 'all')} to={menuHref('all', query)}>{t('all')}</Link>
         {categories.map((category) => (
           <Link
             key={category._id}
@@ -186,9 +190,9 @@ export function MenuPage() {
       </div>
       {error && <p className={alert}>{error}</p>}
       {status === 'loading' && menus.length === 0 ? (
-        <PageSpinner label="Setting the table…" />
+        <PageSpinner label={t('settingTheTable')} />
       ) : visible.length === 0 ? (
-        <p className={empty}>Nothing matches that yet.</p>
+        <p className={empty}>{t('nothingMatches')}</p>
       ) : (
         <div className={grid}>
           {visible.map((item, index) => (

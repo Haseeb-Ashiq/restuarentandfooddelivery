@@ -78,7 +78,7 @@ export function OrderItems({
     <div className="flex flex-wrap gap-2">
       {items.map((item, index) => (
         <div
-          className="flex items-center gap-2 rounded-full border border-line bg-cream/70 py-1 pr-3 pl-1"
+          className="flex items-center gap-2 rounded-full border border-line bg-cream/70 py-1 pe-3 ps-1"
           key={`${menuItemId(item.menuItem)}-${index}`}
           title={`${item.quantity} × ${item.name}`}
         >

@@ -17,8 +17,8 @@ export const chatScroll = 'min-h-0 flex-1 overflow-y-auto bg-[#f7f1e8] p-4'
 
 export function chatBubble(mine: boolean) {
   return mine
-    ? 'ml-auto max-w-[min(28rem,85%)] rounded-2xl rounded-br-md bg-ember px-3.5 py-2.5 text-white shadow-[0_8px_20px_rgba(196,81,44,0.18)]'
-    : 'mr-auto max-w-[min(28rem,85%)] rounded-2xl rounded-bl-md border border-line bg-paper px-3.5 py-2.5 text-ink shadow-[0_8px_20px_rgba(28,20,16,0.05)]'
+    ? 'ms-auto max-w-[min(28rem,85%)] rounded-2xl rounded-ee-md bg-ember px-3.5 py-2.5 text-white shadow-[0_8px_20px_rgba(196,81,44,0.18)]'
+    : 'me-auto max-w-[min(28rem,85%)] rounded-2xl rounded-es-md border border-line bg-paper px-3.5 py-2.5 text-ink shadow-[0_8px_20px_rgba(28,20,16,0.05)]'
 }
 
 export function chatMeta(mine: boolean) {
@@ -34,7 +34,7 @@ export const empty = 'py-8 text-bark'
 export const grid = 'grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3'
 export const stats = 'grid grid-cols-2 gap-3 lg:grid-cols-4'
 export const sheet =
-  'w-full border-collapse text-left [&_td]:border-b [&_td]:border-line [&_td]:px-1.5 [&_td]:py-3 [&_td]:align-middle [&_th]:border-b [&_th]:border-line [&_th]:px-1.5 [&_th]:py-3 [&_th]:text-xs [&_th]:font-medium [&_th]:uppercase [&_th]:tracking-[0.08em] [&_th]:text-bark'
+  'w-full border-collapse text-start [&_td]:border-b [&_td]:border-line [&_td]:px-1.5 [&_td]:py-3 [&_td]:align-middle [&_th]:border-b [&_th]:border-line [&_th]:px-1.5 [&_th]:py-3 [&_th]:text-xs [&_th]:font-medium [&_th]:uppercase [&_th]:tracking-[0.08em] [&_th]:text-bark'
 export const control =
   'w-full rounded-xl border border-line bg-white px-3 py-2.5 outline-none focus:border-ember'
 

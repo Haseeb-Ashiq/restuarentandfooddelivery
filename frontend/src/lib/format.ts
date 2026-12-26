@@ -1,5 +1,11 @@
+let formatLocale = 'en-US'
+
+export function setFormatLocale(lang: 'en' | 'ar' | 'ur') {
+  formatLocale = lang === 'ar' ? 'ar' : lang === 'ur' ? 'ur-PK' : 'en-US'
+}
+
 export function money(value: number) {
-  return new Intl.NumberFormat('en-US', {
+  return new Intl.NumberFormat(formatLocale, {
     style: 'currency',
     currency: 'USD',
   }).format(Number(value) || 0)
@@ -31,7 +37,7 @@ export function shortId(value?: string) {
 
 export function when(value?: string) {
   if (!value) return '—'
-  return new Intl.DateTimeFormat('en-US', {
+  return new Intl.DateTimeFormat(formatLocale, {
     month: 'short',
     day: 'numeric',
     hour: 'numeric',
@@ -46,7 +52,7 @@ export function formatAddress(address?: { line1?: string; area?: string; city?: 
 
 export function refName(
   value: string | { _id?: string; name?: string; tableNumber?: string } | undefined,
-  fallback = 'Guest',
+  fallback = '—',
 ) {
   if (!value) return fallback
   if (typeof value === 'string') return shortId(value)

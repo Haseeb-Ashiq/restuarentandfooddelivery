@@ -4,6 +4,7 @@ import { fetchUser } from '../api/auth'
 import { errorMessage } from '../api/client'
 import { PageSpinner } from '../components/Spinner'
 import { mediaUrl, when } from '../lib/format'
+import { roleLabelKey, useI18n } from '../i18n/LanguageContext'
 import type { StaffUser } from '../types'
 import { alert, btnGhost, btnSmall, empty, kicker, muted, panel, pill, stack, title } from '../ui'
 
@@ -31,6 +32,7 @@ function ProfilePhoto({ user }: { user: StaffUser }) {
 }
 
 export function TeamProfilePage() {
+  const { t } = useI18n()
   const { id } = useParams()
   const [user, setUser] = useState<StaffUser | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -63,18 +65,18 @@ export function TeamProfilePage() {
     <div className={stack}>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className={kicker}>House</p>
-          <h2 className={title}>Team profile</h2>
+          <p className={kicker}>{t('house')}</p>
+          <h2 className={title}>{t('teamProfile')}</h2>
         </div>
         <Link className={`${btnGhost} ${btnSmall}`} to="/staff/team">
-          Back to team
+          {t('backToTeam')}
         </Link>
       </div>
       {error && <p className={alert}>{error}</p>}
       {loading ? (
-        <PageSpinner label="Loading profile…" />
+        <PageSpinner label={t('loadingProfile')} />
       ) : !user ? (
-        <p className={empty}>That teammate could not be found.</p>
+        <p className={empty}>{t('teammateNotFound')}</p>
       ) : (
         <article className={`${panel} grid gap-6`}>
           <div className="flex flex-wrap items-center gap-5">
@@ -83,7 +85,7 @@ export function TeamProfilePage() {
               <div className="flex flex-wrap items-center gap-3">
                 <h3 className="font-serif text-3xl font-medium">{user.name}</h3>
                 <span className={pill(user.isActive === false ? 'pending' : 'available')}>
-                  {user.isActive === false ? 'Pending' : 'Active'}
+                  {user.isActive === false ? t('pending') : t('active')}
                 </span>
               </div>
               <p className={`${muted} mt-1`}>{user.email}</p>
@@ -91,19 +93,19 @@ export function TeamProfilePage() {
           </div>
           <dl className="grid gap-3 sm:grid-cols-2">
             <div>
-              <dt className={`${muted} text-sm`}>Role</dt>
-              <dd className="capitalize">{user.role}</dd>
+              <dt className={`${muted} text-sm`}>{t('role')}</dt>
+              <dd className="capitalize">{user.role === 'customer' ? t('roleCustomer') : t(roleLabelKey(user.role))}</dd>
             </div>
             <div>
-              <dt className={`${muted} text-sm`}>Phone</dt>
+              <dt className={`${muted} text-sm`}>{t('phone')}</dt>
               <dd>{user.phone || '—'}</dd>
             </div>
             <div>
-              <dt className={`${muted} text-sm`}>Joined</dt>
+              <dt className={`${muted} text-sm`}>{t('joined')}</dt>
               <dd>{when(user.createdAt)}</dd>
             </div>
             <div>
-              <dt className={`${muted} text-sm`}>Profile id</dt>
+              <dt className={`${muted} text-sm`}>{t('profileId')}</dt>
               <dd className="break-all">{user._id}</dd>
             </div>
           </dl>

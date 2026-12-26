@@ -8,6 +8,7 @@ import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { loadCatalog } from '../store/slices/catalogSlice'
 import { clearOrderError, submitOrder } from '../store/slices/ordersSlice'
 import { loadCustomers } from '../store/slices/peopleSlice'
+import { useI18n } from '../i18n/LanguageContext'
 import type { MenuItem, OrderType } from '../types'
 import { alert, btn, chip, control, empty, kicker, muted, panel, stack, title } from '../ui'
 
@@ -19,6 +20,7 @@ interface DraftLine {
 }
 
 export function StaffTicketPage() {
+  const { t } = useI18n()
   const dispatch = useAppDispatch()
   const navigate = useNavigate()
   const { menus, categories, tables, status: catalogStatus } = useAppSelector((state) => state.catalog)
@@ -112,15 +114,15 @@ export function StaffTicketPage() {
   return (
     <div className={stack}>
       <div>
-        <p className={kicker}>Service</p>
-        <h2 className={title}>New ticket</h2>
+        <p className={kicker}>{t('service')}</p>
+        <h2 className={title}>{t('newTicket')}</h2>
       </div>
       <form className="grid items-start gap-4 xl:grid-cols-[1.5fr_0.8fr]" onSubmit={onSubmit}>
         <div className={stack}>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap gap-2">
               <button type="button" className={chip(filter === 'all')} onClick={() => setFilter('all')}>
-                All
+                {t('all')}
               </button>
               {categories.map((category) => (
                 <button
@@ -137,13 +139,13 @@ export function StaffTicketPage() {
               className={`${control} max-w-56`}
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search dishes"
+              placeholder={t('searchDishes')}
             />
           </div>
           {catalogStatus === 'loading' && menus.length === 0 ? (
-            <PageSpinner label="Loading dishes…" />
+            <PageSpinner label={t('loadingDishes')} />
           ) : visible.length === 0 ? (
-            <p className={empty}>No dishes match that.</p>
+            <p className={empty}>{t('noDishesMatch')}</p>
           ) : (
             <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
               {visible.map((item) => {
@@ -163,7 +165,7 @@ export function StaffTicketPage() {
                         <strong className="text-sm leading-tight">{item.name}</strong>
                         <span className="font-serif text-sm">{money(item.price)}</span>
                       </div>
-                      <p className={`${muted} text-xs`}>{names.get(categoryId(item.category)) || 'Kitchen'}</p>
+                      <p className={`${muted} text-xs`}>{names.get(categoryId(item.category)) || t('kitchen')}</p>
                       {count > 0 ? (
                         <div className="mt-auto flex items-center justify-between gap-2 pt-1">
                           <div className="inline-flex items-center rounded-full border border-line">
@@ -183,7 +185,7 @@ export function StaffTicketPage() {
                           disabled={soldOut}
                           onClick={() => addDish(item)}
                         >
-                          {soldOut ? 'Sold out' : 'Add'}
+                          {soldOut ? t('soldOut') : t('add')}
                         </button>
                       )}
                     </div>
@@ -194,9 +196,9 @@ export function StaffTicketPage() {
           )}
         </div>
         <aside className={`${panel} ${stack} xl:sticky xl:top-20`}>
-          <h3 className="font-serif text-2xl">Ticket</h3>
+          <h3 className="font-serif text-2xl">{t('ticket')}</h3>
           {lines.length === 0 ? (
-            <p className={muted}>Choose a dish card to start the ticket.</p>
+            <p className={muted}>{t('chooseDishCard')}</p>
           ) : (
             lines.map((line) => (
               <div className="flex items-center justify-between gap-3" key={line.menuItem}>
@@ -215,53 +217,53 @@ export function StaffTicketPage() {
                     className="text-sm text-danger"
                     onClick={() => changeQuantity(line.menuItem, 0)}
                   >
-                    Remove
+                    {t('remove')}
                   </button>
                 </div>
               </div>
             ))
           )}
           <label className="grid gap-1 text-sm">
-            <span className={muted}>Order type</span>
+            <span className={muted}>{t('orderType')}</span>
             <select className={control} value={orderType} onChange={(event) => setOrderType(event.target.value as OrderType)}>
-              <option value="dine-in">Dine in</option>
-              <option value="takeaway">Takeaway</option>
-              <option value="delivery">Delivery</option>
+              <option value="dine-in">{t('dineIn')}</option>
+              <option value="takeaway">{t('takeaway')}</option>
+              <option value="delivery">{t('delivery')}</option>
             </select>
           </label>
           {orderType === 'dine-in' && (
             <label className="grid gap-1 text-sm">
-              <span className={muted}>Table</span>
+              <span className={muted}>{t('table')}</span>
               <select className={control} value={table} onChange={(event) => setTable(event.target.value)}>
-                <option value="">No table</option>
+                <option value="">{t('noTable')}</option>
                 {tables
                   .filter((item) => item.status === 'available')
                   .map((item) => (
                     <option key={item._id} value={item._id}>
-                      {item.tableNumber} · seats {item.capacity}
+                      {t('seatsCount', { table: item.tableNumber, count: item.capacity })}
                     </option>
                   ))}
               </select>
               {catalogStatus === 'loading' && tables.length === 0 && (
                 <p className={`${muted} flex items-center gap-2`}>
                   <Spinner size="sm" />
-                  Loading tables…
+                  {t('loadingTables')}
                 </p>
               )}
               {tables.length > 0 && tables.every((item) => item.status !== 'available') && (
-                <p className={muted}>Every table is booked right now.</p>
+                <p className={muted}>{t('everyTableBookedShort')}</p>
               )}
             </label>
           )}
           <label className="grid gap-1 text-sm">
-            <span className={muted}>Guest</span>
+            <span className={muted}>{t('guest')}</span>
             <select
               className={control}
               value={customer}
               required={orderType === 'delivery'}
               onChange={(event) => setCustomer(event.target.value)}
             >
-              <option value="">{orderType === 'delivery' ? 'Choose a registered guest' : 'Walk-in'}</option>
+              <option value="">{orderType === 'delivery' ? t('chooseRegisteredGuest') : t('walkIn')}</option>
               {customers.map((item) => (
                 <option key={item._id} value={item._id}>{item.name}</option>
               ))}
@@ -270,19 +272,19 @@ export function StaffTicketPage() {
           {orderType === 'delivery' && (
             <>
               <label className="grid gap-1 text-sm">
-                <span className={muted}>Street address</span>
+                <span className={muted}>{t('streetAddress')}</span>
                 <input className={control} value={line1} onChange={(event) => setLine1(event.target.value)} required />
               </label>
               <label className="grid gap-1 text-sm">
-                <span className={muted}>Area</span>
+                <span className={muted}>{t('area')}</span>
                 <input className={control} value={area} onChange={(event) => setArea(event.target.value)} />
               </label>
               <label className="grid gap-1 text-sm">
-                <span className={muted}>City</span>
+                <span className={muted}>{t('city')}</span>
                 <input className={control} value={city} onChange={(event) => setCity(event.target.value)} required />
               </label>
               <label className="grid gap-1 text-sm">
-                <span className={muted}>Delivery notes</span>
+                <span className={muted}>{t('deliveryNotes')}</span>
                 <input className={control} value={notes} onChange={(event) => setNotes(event.target.value)} />
               </label>
             </>
@@ -290,11 +292,11 @@ export function StaffTicketPage() {
           <strong className="font-serif text-3xl font-medium">{money(total)}</strong>
           {error && <p className={alert}>{error}</p>}
           <button className={btn} disabled={placing || lines.length === 0}>
-            <ButtonBusy busy={placing} idle="Send to the kitchen" busyLabel="Sending…" />
+            <ButtonBusy busy={placing} idle={t('sendToKitchen')} busyLabel={t('sending')} />
           </button>
         </aside>
       </form>
-      <BusyOverlay show={placing} label="Sending to the kitchen…" />
+      <BusyOverlay show={placing} label={t('sendingToKitchen')} />
     </div>
   )
 }
