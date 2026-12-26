@@ -1,7 +1,7 @@
 import type { StaffRole } from '../types'
 
 export type StaffArea =
-  | 'floor'
+  | 'dashboard'
   | 'categories'
   | 'menu'
   | 'tables'
@@ -15,10 +15,10 @@ export type StaffArea =
 export const staffRoles: StaffRole[] = ['admin', 'manager', 'waiter', 'cashier']
 
 const access: Record<Exclude<StaffRole, 'customer'>, StaffArea[]> = {
-  admin: ['floor', 'categories', 'menu', 'tables', 'orders', 'ticket', 'guests', 'team', 'reports', 'messages'],
-  manager: ['floor', 'categories', 'menu', 'tables', 'orders', 'ticket', 'guests', 'team', 'messages'],
-  waiter: ['floor', 'tables', 'orders', 'ticket', 'guests'],
-  cashier: ['floor', 'orders', 'ticket', 'guests'],
+  admin: ['dashboard', 'categories', 'menu', 'tables', 'orders', 'ticket', 'guests', 'team', 'reports', 'messages'],
+  manager: ['dashboard', 'categories', 'menu', 'tables', 'orders', 'ticket', 'guests', 'team', 'messages'],
+  waiter: ['dashboard', 'tables', 'orders', 'ticket', 'guests'],
+  cashier: ['dashboard', 'orders', 'ticket', 'guests'],
 }
 
 export function isStaffRole(role?: string): role is Exclude<StaffRole, 'customer'> {

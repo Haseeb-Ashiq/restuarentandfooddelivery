@@ -35,7 +35,7 @@ export function SiteLayout() {
       <header className={header}>
         <NavLink to="/" className={brand}>
           <span className={mark} />
-          Rue & Ember
+          Matbakh Madina
         </NavLink>
         <nav className={nav}>
           <NavLink to="/menu" className={navLink}>Menu</NavLink>
@@ -91,7 +91,7 @@ function MenuToggleIcon() {
 
 function StaffNavIcon({ area }: { area: StaffArea }) {
   const common = { viewBox: '0 0 24 24', className: 'size-5 shrink-0', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, 'aria-hidden': true as const }
-  if (area === 'floor') {
+  if (area === 'dashboard') {
     return (
       <svg {...common}>
         <path d="M4 10.5 12 4l8 6.5V20H4v-9.5Z" />
@@ -182,7 +182,7 @@ export function StaffLayout() {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [desktop, setDesktop] = useState(() => window.matchMedia('(min-width: 1024px)').matches)
   const links: [string, string, StaffArea][] = [
-    ['/staff', 'Floor', 'floor'],
+    ['/staff', 'Dashboard', 'dashboard'],
     ['/staff/ticket', 'New ticket', 'ticket'],
     ['/staff/categories', 'Categories', 'categories'],
     ['/staff/menu', 'Menu', 'menu'],
@@ -236,7 +236,7 @@ export function StaffLayout() {
           </button>
           <NavLink to="/" className={brand}>
             <span className={mark} />
-            Rue & Ember
+            Matbakh Madina
           </NavLink>
         </div>
         <div className={nav}>
@@ -437,7 +437,7 @@ export function GuestLayout() {
           </button>
           <NavLink to="/" className={brand}>
             <span className={mark} />
-            Rue & Ember
+            Matbakh Madina
           </NavLink>
         </div>
         <div className={nav}>
