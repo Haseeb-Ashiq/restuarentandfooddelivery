@@ -26,6 +26,7 @@ import { GuestDashboardPage, GuestMessagesPage, GuestNotificationsPage, GuestPro
 import { StaffMessagesPage } from './pages/StaffMessagesPage'
 import { DesignStudioPage } from './pages/DesignStudioPage'
 import { DesignEditorPage } from './pages/DesignEditorPage'
+import { MediaPage } from './pages/MediaPage'
 
 function SignedInGuest({ to, children }: { to: string; children: ReactNode }) {
   const customer = useAppSelector((state) => state.auth.customer)
@@ -87,6 +88,7 @@ export default function App() {
         <Route path="ticket" element={<RequireArea area="ticket"><StaffTicketPage /></RequireArea>} />
         <Route path="categories" element={<RequireArea area="categories"><CategoriesPage /></RequireArea>} />
         <Route path="menu" element={<RequireArea area="menu"><MenuAdminPage /></RequireArea>} />
+        <Route path="media" element={<RequireArea area="media"><MediaPage /></RequireArea>} />
         <Route path="designs" element={<RequireArea area="designs"><DesignStudioPage /></RequireArea>} />
         <Route path="designs/new" element={<RequireArea area="designs"><DesignEditorPage /></RequireArea>} />
         <Route path="designs/:id" element={<RequireArea area="designs"><DesignEditorPage /></RequireArea>} />

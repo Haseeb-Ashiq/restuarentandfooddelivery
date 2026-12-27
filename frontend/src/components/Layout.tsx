@@ -130,6 +130,15 @@ function StaffNavIcon({ area }: { area: StaffArea }) {
       </svg>
     )
   }
+  if (area === 'media') {
+    return (
+      <svg {...common}>
+        <rect x="4" y="6" width="16" height="13" rx="1.6" />
+        <circle cx="9" cy="10.5" r="1.4" />
+        <path d="m7 16 3.2-3.4 2.3 2.2 2.4-3.1L17 16" />
+      </svg>
+    )
+  }
   if (area === 'tables') {
     return (
       <svg {...common}>
@@ -192,6 +201,7 @@ export function StaffLayout() {
     ['/staff/ticket', t('newTicket'), 'ticket'],
     ['/staff/categories', t('categories'), 'categories'],
     ['/staff/menu', t('menu'), 'menu'],
+    ['/staff/media', t('media'), 'media'],
     ['/staff/designs', t('designs'), 'designs'],
     ['/staff/tables', t('tables'), 'tables'],
     ['/staff/orders', t('orders'), 'orders'],
@@ -567,16 +577,18 @@ export function Dialog({
   open,
   onClose,
   children,
+  wide,
 }: {
   title: string
   open: boolean
   onClose: () => void
   children: ReactNode
+  wide?: boolean
 }) {
   if (!open) return null
   return (
-    <div className="fixed inset-0 z-30 grid place-items-center bg-ink/45 p-4" onClick={onClose}>
-      <div className="w-full max-w-lg rounded-2xl bg-paper p-4" onClick={(event) => event.stopPropagation()}>
+    <div className={`fixed inset-0 grid place-items-center bg-ink/45 p-4 ${wide ? 'z-40' : 'z-30'}`} onClick={onClose}>
+      <div className={`w-full rounded-2xl bg-paper p-4 ${wide ? 'max-w-3xl' : 'max-w-lg'}`} onClick={(event) => event.stopPropagation()}>
         <div className="mb-3 flex items-center justify-between gap-3">
           <h2 className={title}>{heading}</h2>
           <DialogClose onClose={onClose} />

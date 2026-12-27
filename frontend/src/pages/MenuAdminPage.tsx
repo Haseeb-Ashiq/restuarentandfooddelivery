@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Dialog, Field } from '../components/Layout'
+import { ImageSourceField } from '../components/MediaPicker'
 import { BusyOverlay, ButtonBusy, PageSpinner, Spinner } from '../components/Spinner'
 import { categoryId, mediaUrl, money } from '../lib/format'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
@@ -439,15 +440,13 @@ export function MenuAdminPage() {
               <p className={muted}>{t('currentPhotosReplace')}</p>
             </div>
           )}
-          <Field label={editing ? t('replacePhotos') : t('photos')}>
-            <input
-              key={editing?._id ?? 'new'}
-              type="file"
-              accept="image/*"
-              multiple
-              onChange={(event) => setImages(Array.from(event.target.files ?? []))}
-            />
-          </Field>
+          <ImageSourceField
+            label={editing ? t('replacePhotos') : t('photos')}
+            multiple
+            files={images}
+            inputKey={editing?._id ?? 'new'}
+            onChange={setImages}
+          />
           <button className={`${btn} w-fit`} disabled={saving}>
             <ButtonBusy busy={saving} idle={editing ? t('saveChanges') : t('addMenu')} busyLabel={t('saving')} />
           </button>

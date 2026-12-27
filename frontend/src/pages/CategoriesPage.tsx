@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { Dialog, Field } from '../components/Layout'
+import { ImageSourceField } from '../components/MediaPicker'
 import { BusyOverlay, ButtonBusy, PageSpinner, Spinner } from '../components/Spinner'
 import { mediaUrl } from '../lib/format'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
@@ -308,15 +309,13 @@ export function CategoriesPage() {
               <p className={muted}>{t('currentPhotoReplace')}</p>
             </div>
           )}
-          <Field label={editing ? t('replacePhoto') : t('photo')}>
-            <input
-              key={editing?._id ?? 'new'}
-              type="file"
-              accept="image/*"
-              onChange={(event) => setImage(event.target.files?.[0] ?? null)}
-              required={!editing}
-            />
-          </Field>
+          <ImageSourceField
+            label={editing ? t('replacePhoto') : t('photo')}
+            files={image ? [image] : []}
+            required={!editing}
+            inputKey={editing?._id ?? 'new'}
+            onChange={(files) => setImage(files[0] ?? null)}
+          />
           <Field label={t('description')}>
             <textarea value={description} onChange={(event) => setDescription(event.target.value)} />
           </Field>
