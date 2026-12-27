@@ -8,6 +8,7 @@ const catagoryRouter = require('./routers/catagory.router');
 const menuRouter = require('./routers/menu.router');
 const tableRouter = require('./routers/table.router');
 const orderRouter = require('./routers/order.router');
+const designRouter = require('./routers/design.router');
 const dbConnection = require('./utils/db');
 const app = express();
 dbConnection();
@@ -25,5 +26,6 @@ app.use('/api/v1/catagory', catagoryRouter);
 app.use('/api/v1/menu', menuRouter);
 app.use('/api/v1/table', tableRouter);
 app.use('/api/v1/order', orderRouter);
+app.use('/api/v1/design', designRouter);
 
 module.exports = app;

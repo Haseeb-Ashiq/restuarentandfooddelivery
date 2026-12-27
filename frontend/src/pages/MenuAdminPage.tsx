@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import { Dialog, Field } from '../components/Layout'
 import { BusyOverlay, ButtonBusy, PageSpinner, Spinner } from '../components/Spinner'
 import { categoryId, mediaUrl, money } from '../lib/format'
@@ -7,7 +8,7 @@ import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { createMenu, loadCatalog, removeMenu, saveMenu } from '../store/slices/catalogSlice'
 import { useI18n } from '../i18n/LanguageContext'
 import type { MenuItem } from '../types'
-import { alert, btn, chip, control, empty, grid, kicker, muted, panel, pill, sheet, stack, title } from '../ui'
+import { alert, btn, btnGhost, btnSmall, chip, control, empty, grid, kicker, muted, panel, pill, sheet, stack, title } from '../ui'
 
 type ViewMode = 'list' | 'cards'
 type AvailabilityFilter = 'all' | 'available' | 'unavailable'
@@ -275,6 +276,9 @@ export function MenuAdminPage() {
           <IconButton label={t('cardView')} active={view === 'cards'} onClick={() => changeView('cards')}>
             <CardsIcon />
           </IconButton>
+          <Link className={`${btnGhost} ${btnSmall}`} to="/staff/designs">
+            {t('designStudio')}
+          </Link>
           <button className={btn} disabled={saving} onClick={openAdd}>
             {t('addMenu')}
           </button>

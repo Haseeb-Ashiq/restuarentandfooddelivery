@@ -4,6 +4,7 @@ export type StaffArea =
   | 'dashboard'
   | 'categories'
   | 'menu'
+  | 'designs'
   | 'tables'
   | 'orders'
   | 'ticket'
@@ -16,8 +17,8 @@ export type StaffArea =
 export const staffRoles: StaffRole[] = ['admin', 'manager', 'waiter', 'cashier']
 
 const access: Record<Exclude<StaffRole, 'customer'>, StaffArea[]> = {
-  admin: ['dashboard', 'categories', 'menu', 'tables', 'orders', 'ticket', 'guests', 'guestProfiles', 'team', 'reports', 'messages'],
-  manager: ['dashboard', 'categories', 'menu', 'tables', 'orders', 'ticket', 'guests', 'guestProfiles', 'team', 'messages'],
+  admin: ['dashboard', 'categories', 'menu', 'designs', 'tables', 'orders', 'ticket', 'guests', 'guestProfiles', 'team', 'reports', 'messages'],
+  manager: ['dashboard', 'categories', 'menu', 'designs', 'tables', 'orders', 'ticket', 'guests', 'guestProfiles', 'team', 'messages'],
   waiter: ['dashboard', 'tables', 'orders', 'ticket', 'guests'],
   cashier: ['dashboard', 'orders', 'ticket', 'guests'],
 }

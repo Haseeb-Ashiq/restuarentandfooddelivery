@@ -24,6 +24,8 @@ import { TeamPage } from './pages/TeamPage'
 import { TeamProfilePage } from './pages/TeamProfilePage'
 import { GuestDashboardPage, GuestMessagesPage, GuestNotificationsPage, GuestProfilePage } from './pages/GuestPages'
 import { StaffMessagesPage } from './pages/StaffMessagesPage'
+import { DesignStudioPage } from './pages/DesignStudioPage'
+import { DesignEditorPage } from './pages/DesignEditorPage'
 
 function SignedInGuest({ to, children }: { to: string; children: ReactNode }) {
   const customer = useAppSelector((state) => state.auth.customer)
@@ -85,6 +87,9 @@ export default function App() {
         <Route path="ticket" element={<RequireArea area="ticket"><StaffTicketPage /></RequireArea>} />
         <Route path="categories" element={<RequireArea area="categories"><CategoriesPage /></RequireArea>} />
         <Route path="menu" element={<RequireArea area="menu"><MenuAdminPage /></RequireArea>} />
+        <Route path="designs" element={<RequireArea area="designs"><DesignStudioPage /></RequireArea>} />
+        <Route path="designs/new" element={<RequireArea area="designs"><DesignEditorPage /></RequireArea>} />
+        <Route path="designs/:id" element={<RequireArea area="designs"><DesignEditorPage /></RequireArea>} />
         <Route path="tables" element={<RequireArea area="tables"><TablesPage /></RequireArea>} />
         <Route path="orders" element={<RequireArea area="orders"><StaffOrdersPage /></RequireArea>} />
         <Route path="orders/:id" element={<RequireArea area="orders"><StaffOrderDetailsPage /></RequireArea>} />

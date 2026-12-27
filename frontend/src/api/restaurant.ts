@@ -1,5 +1,5 @@
 import { api } from './client'
-import type { Category, DiningTable, MenuItem, Order, OrderType, Pagination, SalesReport, SalesStats } from '../types'
+import type { Category, Design, DiningTable, MenuItem, Order, OrderType, Pagination, SalesReport, SalesStats } from '../types'
 
 export async function fetchCategories() {
   const { data } = await api.get('/api/v1/catagory/get-catagories')
@@ -162,5 +162,44 @@ export async function placeOrder(input: {
   deliveryAddress?: { line1: string; area?: string; city: string; notes?: string }
 }) {
   const { data } = await api.post('/api/v1/order/add-order', input)
+
   return data.data.order as Order
+}
+
+export async function fetchDesigns() {
+  const { data } = await api.get('/api/v1/design/get-designs')
+  return (data.data.designs ?? []) as Design[]
+}
+
+export async function fetchDesign(id: string) {
+  const { data } = await api.get(`/api/v1/design/get-design/${id}`)
+  return data.data.design as Design
+}
+
+export async function saveDesign(input: {
+  id?: string
+  name: string
+  kind: Design['kind']
+  width: number
+  height: number
+  canvasJson: string
+  preview: Blob
+}) {
+  const body = new FormData()
+  body.append('name', input.name)
+  body.append('kind', input.kind)
+  body.append('width', String(input.width))
+  body.append('height', String(input.height))
+  body.append('canvasJson', input.canvasJson)
+  body.append('preview', input.preview, `${input.name || 'design'}.png`)
+  if (input.id) {
+    const { data } = await api.patch(`/api/v1/design/update-design/${input.id}`, body)
+    return data.data.design as Design
+  }
+  const { data } = await api.post('/api/v1/design/add-design', body)
+  return data.data.design as Design
+}
+
+export async function deleteDesign(id: string) {
+  await api.delete(`/api/v1/design/delete-design/${id}`)
 }

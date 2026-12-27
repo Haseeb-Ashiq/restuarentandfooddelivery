@@ -192,6 +192,7 @@ export function StaffLayout() {
     ['/staff/ticket', t('newTicket'), 'ticket'],
     ['/staff/categories', t('categories'), 'categories'],
     ['/staff/menu', t('menu'), 'menu'],
+    ['/staff/designs', t('designs'), 'designs'],
     ['/staff/tables', t('tables'), 'tables'],
     ['/staff/orders', t('orders'), 'orders'],
     ['/staff/customers', t('guests'), 'guests'],

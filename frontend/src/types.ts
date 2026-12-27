@@ -191,6 +191,18 @@ export interface SalesReport {
   typeBreakdown: { orderType: OrderType; orders: number }[]
 }
 
+export interface Design {
+  _id: string
+  name: string
+  kind: 'menu' | 'offer'
+  width: number
+  height: number
+  canvasJson: string
+  preview?: string
+  createdAt?: string
+  updatedAt?: string
+}
+
 export interface CartItem {
   menuItem: string
   name: string

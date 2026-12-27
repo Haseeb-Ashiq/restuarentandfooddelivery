@@ -1,0 +1,95 @@
+const designModels = require('../models/design.models');
+const userModels = require('../models/user.models');
+
+async function houseDesigner(req, res) {
+    const staff = await userModels.findById(req._user?._id).select('name role').exec();
+    if (!staff || (staff.role !== 'admin' && staff.role !== 'manager')) {
+        res.status(403).json({ message: 'Only admin and manager can use the design studio.' });
+        return null;
+    }
+    return staff;
+}
+
+function previewUrl(file) {
+    return file ? `localhost:5000/public/${file.filename}` : undefined;
+}
+
+const getDesigns = async (req, res) => {
+    try {
+        if (!(await houseDesigner(req, res))) return;
+        const designs = await designModels.find().sort({ updatedAt: -1 }).exec();
+        return res.status(200).json({ data: { designs } });
+    } catch (error) {
+        return res.status(500).json({ message: error.message });
+    }
+};
+
+const getDesign = async (req, res) => {
+    try {
+        if (!(await houseDesigner(req, res))) return;
+        const design = await designModels.findById(req.params.id).exec();
+        if (!design) return res.status(404).json({ message: 'Design not found.' });
+        return res.status(200).json({ data: { design } });
+    } catch (error) {
+        return res.status(500).json({ message: error.message });
+    }
+};
+
+const addDesign = async (req, res) => {
+    try {
+        const staff = await houseDesigner(req, res);
+        if (!staff) return;
+        const name = typeof req.body.name === 'string' ? req.body.name.trim() : '';
+        const kind = req.body.kind === 'offer' ? 'offer' : 'menu';
+        const width = Number(req.body.width);
+        const height = Number(req.body.height);
+        const canvasJson = typeof req.body.canvasJson === 'string' ? req.body.canvasJson : '';
+        if (!name || !canvasJson || !width || !height) {
+            return res.status(400).json({ message: 'Name, size, and canvas data are required.' });
+        }
+        const design = await designModels.create({
+            name,
+            kind,
+            width,
+            height,
+            canvasJson,
+            preview: previewUrl(req.file),
+            createdBy: staff._id,
+        });
+        return res.status(201).json({ data: { design } });
+    } catch (error) {
+        return res.status(500).json({ message: error.message });
+    }
+};
+
+const updateDesign = async (req, res) => {
+    try {
+        if (!(await houseDesigner(req, res))) return;
+        const existing = await designModels.findById(req.params.id).exec();
+        if (!existing) return res.status(404).json({ message: 'Design not found.' });
+        const updates = {};
+        if (typeof req.body.name === 'string' && req.body.name.trim()) updates.name = req.body.name.trim();
+        if (req.body.kind === 'menu' || req.body.kind === 'offer') updates.kind = req.body.kind;
+        if (req.body.width) updates.width = Number(req.body.width);
+        if (req.body.height) updates.height = Number(req.body.height);
+        if (typeof req.body.canvasJson === 'string' && req.body.canvasJson) updates.canvasJson = req.body.canvasJson;
+        if (req.file) updates.preview = previewUrl(req.file);
+        const design = await designModels.findByIdAndUpdate(req.params.id, updates, { new: true }).exec();
+        return res.status(200).json({ data: { design } });
+    } catch (error) {
+        return res.status(500).json({ message: error.message });
+    }
+};
+
+const deleteDesign = async (req, res) => {
+    try {
+        if (!(await houseDesigner(req, res))) return;
+        const design = await designModels.findByIdAndDelete(req.params.id).exec();
+        if (!design) return res.status(404).json({ message: 'Design not found.' });
+        return res.status(200).json({ data: { deleted: true } });
+    } catch (error) {
+        return res.status(500).json({ message: error.message });
+    }
+};
+
+module.exports = { getDesigns, getDesign, addDesign, updateDesign, deleteDesign };

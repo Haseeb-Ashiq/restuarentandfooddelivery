@@ -127,6 +127,7 @@ export function DashboardPage() {
         {canAccess(role, 'ticket') && <Link className={btn} to="/staff/ticket">{t('newTicket')}</Link>}
         {canAccess(role, 'tables') && <Link className={`${btnGhost} ${btnSmall}`} to="/staff/tables">{t('tables')}</Link>}
         {canAccess(role, 'orders') && <Link className={`${btnGhost} ${btnSmall}`} to="/staff/orders">{t('orders')}</Link>}
+        {canAccess(role, 'designs') && <Link className={`${btnGhost} ${btnSmall}`} to="/staff/designs">{t('designStudio')}</Link>}
       </div>
       {role === 'admin' && <AdminSalesPanel refreshKey={orders[0]?._id} />}
       <div className={panel}>
