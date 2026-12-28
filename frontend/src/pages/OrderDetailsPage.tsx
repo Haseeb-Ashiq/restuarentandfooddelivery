@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { fetchOrder } from '../api/restaurant'
 import { errorMessage } from '../api/client'
 import { DeliveryMap } from '../components/DeliveryMap'
+import { paymentLabel } from '../components/PaymentPicker'
 import { OrderItems } from '../components/OrderItems'
 import { OrderReview } from '../components/OrderReview'
 import { OrderTimeline } from '../components/OrderTimeline'
@@ -103,6 +104,13 @@ export function OrderDetailsPage() {
               </p>
             )}
             {order.deliveryAddress?.line1 && <p>{formatAddress(order.deliveryAddress)}</p>}
+            {order.paymentMethod && (
+              <p>
+                <span className={muted}>{t('payment')}</span>
+                <br />
+                {paymentLabel(t, order.paymentMethod)}
+              </p>
+            )}
             {order.cancelReason && <p className={alert}>{order.cancelReason}</p>}
           </article>
           {isActiveOrder(order) && (

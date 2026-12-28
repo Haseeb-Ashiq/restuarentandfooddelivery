@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { OrderItemPhoto } from '../components/OrderItems'
+import { PaymentPicker } from '../components/PaymentPicker'
 import { BusyOverlay, ButtonBusy, PageSpinner, Spinner } from '../components/Spinner'
 import { categoryId, mediaUrl, money } from '../lib/format'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
@@ -9,7 +10,7 @@ import { loadCatalog } from '../store/slices/catalogSlice'
 import { clearOrderError, submitOrder } from '../store/slices/ordersSlice'
 import { loadCustomers } from '../store/slices/peopleSlice'
 import { useI18n } from '../i18n/LanguageContext'
-import type { MenuItem, OrderType } from '../types'
+import type { MenuItem, OrderType, PaymentMethod } from '../types'
 import { alert, btn, chip, control, empty, kicker, muted, panel, stack, title } from '../ui'
 
 interface DraftLine {
@@ -34,6 +35,7 @@ export function StaffTicketPage() {
   const [area, setArea] = useState('')
   const [city, setCity] = useState('')
   const [notes, setNotes] = useState('')
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod | ''>('')
   const [filter, setFilter] = useState('all')
   const [query, setQuery] = useState('')
 
@@ -89,6 +91,7 @@ export function StaffTicketPage() {
     event.preventDefault()
     if (lines.length === 0) return
     if (orderType === 'delivery' && !customer) return
+    if (orderType === 'delivery' && !paymentMethod) return
     const guest = customers.find((item) => item._id === customer)
     dispatch(clearOrderError())
     const result = await dispatch(
@@ -102,6 +105,7 @@ export function StaffTicketPage() {
           orderType === 'delivery'
             ? { line1: line1.trim(), area: area.trim(), city: city.trim(), notes: notes.trim() }
             : undefined,
+        paymentMethod: orderType === 'delivery' ? paymentMethod || undefined : undefined,
         items: lines,
       }),
     )
@@ -287,11 +291,12 @@ export function StaffTicketPage() {
                 <span className={muted}>{t('deliveryNotes')}</span>
                 <input className={control} value={notes} onChange={(event) => setNotes(event.target.value)} />
               </label>
+              <PaymentPicker value={paymentMethod} onChange={setPaymentMethod} />
             </>
           )}
           <strong className="font-serif text-3xl font-medium">{money(total)}</strong>
           {error && <p className={alert}>{error}</p>}
-          <button className={btn} disabled={placing || lines.length === 0}>
+          <button className={btn} disabled={placing || lines.length === 0 || (orderType === 'delivery' && !paymentMethod)}>
             <ButtonBusy busy={placing} idle={t('sendToKitchen')} busyLabel={t('sending')} />
           </button>
         </aside>

@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { money, mediaUrl } from '../lib/format'
 import { Field } from '../components/Layout'
+import { PaymentPicker } from '../components/PaymentPicker'
 import { OrderItemPhoto } from '../components/OrderItems'
 import { BusyOverlay, ButtonBusy, Spinner } from '../components/Spinner'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
@@ -11,7 +12,7 @@ import { loadCatalog } from '../store/slices/catalogSlice'
 import { clearOrderError, submitOrder } from '../store/slices/ordersSlice'
 import { guestPaths } from '../lib/guestPaths'
 import { useI18n } from '../i18n/LanguageContext'
-import type { OrderType } from '../types'
+import type { OrderType, PaymentMethod } from '../types'
 import { alert, btn, btnDanger, btnGhost, control, empty, kicker, muted, page, panel, split, stack, title } from '../ui'
 
 export function CartPage() {
@@ -95,6 +96,7 @@ export function CheckoutPage() {
   const [area, setArea] = useState('')
   const [city, setCity] = useState('')
   const [notes, setNotes] = useState('')
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod | ''>('')
 
   useEffect(() => {
     void dispatch(loadCatalog())
@@ -104,6 +106,7 @@ export function CheckoutPage() {
   async function onSubmit(event: FormEvent) {
     event.preventDefault()
     if (!customer) return
+    if (orderType === 'delivery' && !paymentMethod) return
     dispatch(clearOrderError())
     const result = await dispatch(
       submitOrder({
@@ -116,6 +119,7 @@ export function CheckoutPage() {
           orderType === 'delivery'
             ? { line1: line1.trim(), area: area.trim(), city: city.trim(), notes: notes.trim() }
             : undefined,
+        paymentMethod: orderType === 'delivery' ? paymentMethod || undefined : undefined,
         items: items.map((item) => ({
           menuItem: item.menuItem,
           name: item.name,
@@ -217,11 +221,12 @@ export function CheckoutPage() {
               <Field label={t('deliveryNotes')}>
                 <textarea value={notes} onChange={(event) => setNotes(event.target.value)} placeholder={t('deliveryPlaceholder')} />
               </Field>
+              <PaymentPicker value={paymentMethod} onChange={setPaymentMethod} />
             </>
           )}
           <p className={muted}>{t('ticketUnder', { name: customer.name })}</p>
           {error && <p className={alert}>{error}</p>}
-          <button className={btn} disabled={placing}>
+          <button className={btn} disabled={placing || (orderType === 'delivery' && !paymentMethod)}>
             <ButtonBusy busy={placing} idle={t('placeOrder', { total: money(total) })} busyLabel={t('sending')} />
           </button>
         </div>

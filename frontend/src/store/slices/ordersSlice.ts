@@ -4,7 +4,7 @@ import { fetchOrders, placeOrder, updateOrderStatus } from '../../api/restaurant
 import { errorMessage } from '../../api/client'
 import { dictionaries } from '../../i18n/messages'
 import { readStoredLanguage } from '../../i18n/LanguageContext'
-import type { Order, OrderStatus, OrderType, Pagination } from '../../types'
+import type { Order, OrderStatus, OrderType, Pagination, PaymentMethod } from '../../types'
 
 function translateOrder(key: 'couldNotLoadOrders' | 'couldNotPlaceOrder' | 'couldNotUpdateOrder') {
   return dictionaries[readStoredLanguage()][key]
@@ -77,6 +77,7 @@ export const submitOrder = createAsyncThunk(
       guestName?: string
       guestPhone?: string
       deliveryAddress?: { line1: string; area?: string; city: string; notes?: string }
+      paymentMethod?: PaymentMethod
     },
     { rejectWithValue },
   ) => {

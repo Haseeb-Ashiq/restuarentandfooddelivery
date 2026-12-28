@@ -22,6 +22,7 @@ const orderSchema = new mongoose.Schema({
     city: { type: String, trim: true },
     notes: { type: String, trim: true },
   },
+  paymentMethod: { type: String, enum: ['cod', 'jazzcash'] },
   items: [orderItemSchema],
   subtotal: { type: Number, required: true, default: 0 },
   status: { 

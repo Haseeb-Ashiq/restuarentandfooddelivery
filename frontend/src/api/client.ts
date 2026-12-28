@@ -42,6 +42,7 @@ const apiErrorKeys: Record<string, MessageKey> = {
   'Add at least one dish before placing the order.': 'addDishBeforeOrder',
   'Sign in with a registered guest profile to place an online order.': 'signInToPlaceOnline',
   'Delivery orders need a name, phone, street address, and city.': 'deliveryNeedsAddress',
+  'Choose cash on delivery or JazzCash / Mastercard.': 'deliveryNeedsPayment',
 }
 
 function translateApiText(text: string) {

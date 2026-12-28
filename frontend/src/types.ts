@@ -2,6 +2,8 @@ export type StaffRole = 'admin' | 'manager' | 'waiter' | 'cashier' | 'customer'
 
 export type OrderType = 'dine-in' | 'takeaway' | 'delivery'
 
+export type PaymentMethod = 'cod' | 'jazzcash'
+
 export type OrderStatus =
   | 'pending'
   | 'preparing'
@@ -136,6 +138,7 @@ export interface Order {
   guestName?: string
   guestPhone?: string
   deliveryAddress?: DeliveryAddress
+  paymentMethod?: PaymentMethod
   items: OrderLine[]
   subtotal: number
   status: OrderStatus

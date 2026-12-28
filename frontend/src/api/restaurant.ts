@@ -1,5 +1,5 @@
 import { api } from './client'
-import type { Category, Design, DiningTable, MenuItem, Order, OrderType, Pagination, SalesReport, SalesStats } from '../types'
+import type { Category, Design, DiningTable, MenuItem, Order, OrderType, Pagination, PaymentMethod, SalesReport, SalesStats } from '../types'
 
 export async function fetchCategories() {
   const { data } = await api.get('/api/v1/catagory/get-catagories')
@@ -165,6 +165,7 @@ export async function placeOrder(input: {
   guestName?: string
   guestPhone?: string
   deliveryAddress?: { line1: string; area?: string; city: string; notes?: string }
+  paymentMethod?: PaymentMethod
 }) {
   const { data } = await api.post('/api/v1/order/add-order', input)
 

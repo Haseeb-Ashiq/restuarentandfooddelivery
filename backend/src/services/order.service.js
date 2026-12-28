@@ -67,7 +67,8 @@ async function releaseTableIfIdle(tableId, exceptOrderId) {
 }
 
 async function createOrder(payload) {
-  const { items, customer, table, orderType, guestName, guestPhone, deliveryAddress } = payload;
+  const { items, customer, table, orderType, guestName, guestPhone, deliveryAddress, paymentMethod } = payload;
+  const PAYMENT_METHODS = ['cod', 'jazzcash'];
 
   if (!Array.isArray(items) || items.length === 0) {
     fail('Add at least one dish before placing the order.', 400);
@@ -83,6 +84,9 @@ async function createOrder(payload) {
     }
     if (!guestName?.trim() || !guestPhone?.trim() || !deliveryAddress?.line1?.trim() || !deliveryAddress?.city?.trim()) {
       fail('Delivery orders need a name, phone, street address, and city.', 400);
+    }
+    if (!PAYMENT_METHODS.includes(paymentMethod)) {
+      fail('Choose cash on delivery or JazzCash / Mastercard.', 400);
     }
   }
 
@@ -104,6 +108,7 @@ async function createOrder(payload) {
         city: deliveryAddress.city.trim(),
         notes: deliveryAddress.notes?.trim(),
       } : undefined,
+      paymentMethod: orderType === 'delivery' ? paymentMethod : undefined,
       items: items.map((item) => ({ ...item, subtotal: item.unitPrice * item.quantity })),
       subtotal: items.reduce((sum, item) => sum + (item?.unitPrice * item?.quantity), 0),
       statusHistory: [{ status: 'pending', at: new Date() }],
