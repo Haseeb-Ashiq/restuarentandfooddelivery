@@ -100,17 +100,53 @@
   background: #efe6d4;
 }
 
+.delivery-map .leaflet-container {
+  height: 22rem;
+  width: 100%;
+  font-family: inherit;
+  background: #efe6d4;
+}
+
+.delivery-map .leaflet-control-attribution {
+  font-size: 10px;
+}
+
+.delivery-pin,
+.delivery-rider-marker {
+  background: none;
+  border: 0;
+}
+
+.delivery-pin-mark {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border-radius: 999px;
+  box-shadow: 0 8px 18px rgba(28, 20, 16, 0.22);
+}
+
+.delivery-rider-marker {
+  display: grid;
+  place-items: center;
+}
+
+.delivery-rider-marker svg {
+  position: relative;
+  z-index: 1;
+}
+
 .delivery-rider-pulse {
+  position: absolute;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: #e7c27a;
   transform-origin: center;
   animation: rider-pulse 1.8s ease-out infinite;
 }
 
-.delivery-route-live {
-  stroke-dasharray: 10 8;
-  animation: route-dash 1.1s linear infinite;
-}
-
-.delivery-rider-live {
+.delivery-rider-marker.is-live svg {
   animation: rider-bob 1.6s ease-in-out infinite;
 }
 
@@ -134,10 +170,10 @@
 @keyframes rider-bob {
   0%,
   100% {
-    transform: translate(188px, 116px);
+    transform: translateY(0);
   }
   50% {
-    transform: translate(194px, 110px);
+    transform: translateY(-4px);
   }
 }
 
