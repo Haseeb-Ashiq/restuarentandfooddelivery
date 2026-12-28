@@ -82,6 +82,13 @@ export interface Category {
   createdAt?: string
 }
 
+export interface MenuReview {
+  _id?: string
+  review?: string
+  rating?: string | number
+  customer?: string | { _id?: string; name?: string }
+}
+
 export interface MenuItem {
   _id: string
   name: string
@@ -92,6 +99,7 @@ export interface MenuItem {
   isAvailable?: boolean
   isFeatured?: boolean
   preparationTimeMinutes?: number
+  review?: MenuReview[]
   createdAt?: string
 }
 

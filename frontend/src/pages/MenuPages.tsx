@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { Logo } from '../components/Logo'
 import { PageSpinner } from '../components/Spinner'
 import { mediaUrl, money, categoryId } from '../lib/format'
+import { averageRating, dishReviews } from '../lib/reviews'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { addToCart } from '../store/slices/cartSlice'
 import { loadCatalog } from '../store/slices/catalogSlice'
@@ -16,6 +17,8 @@ function DishCard({ item, categoryName, index = 0 }: { item: MenuItem; categoryN
   const photo = mediaUrl(item.images?.[0])
   const [failed, setFailed] = useState(false)
   const showPhoto = Boolean(photo) && !failed
+  const reviews = dishReviews(item)
+  const rating = averageRating(item)
 
   return (
     <article
@@ -45,7 +48,14 @@ function DishCard({ item, categoryName, index = 0 }: { item: MenuItem; categoryN
           <span className="font-serif text-xl">{money(item.price)}</span>
         </div>
         <p className={muted}>{categoryName || t('kitchen')}</p>
+        {reviews.length > 0 && (
+          <p className="text-sm text-ember-deep">
+            {'★'.repeat(Math.round(rating))}
+            <span className={`${muted} ms-2`}>{t('reviewCount', { count: reviews.length })}</span>
+          </p>
+        )}
         <p>{item.description || t('preparedToOrder')}</p>
+        {reviews[0]?.review && <p className={`${muted} text-sm`}>{reviews[reviews.length - 1]?.review}</p>}
         <button
           className={`${btn} mt-auto transition duration-200 hover:bg-ember-deep`}
           disabled={item.isAvailable === false}

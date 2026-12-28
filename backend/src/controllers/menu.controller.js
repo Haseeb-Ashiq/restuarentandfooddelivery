@@ -21,7 +21,7 @@ const addMenu = async (req, res) => {
         const file = req.files
         const menu = await menuModels.create({
             name,
-            category:catagory,
+            category: catagory,
             description,
             price,
             images: file.map(f => `localhost:5000/public/${f.filename}`)
@@ -102,7 +102,26 @@ const deleteMenu = async (req, res) => {
     }
 }
 
+const reviewByCustomer = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const { review, rating, customerId } = req.body;
+        const updatedMenu = await menuModels.findByIdAndUpdate(
+            id,
+            { $push: { review: { review, rating: rating == null ? '' : String(rating), customer: customerId } } },
+            { new: true },
+        ).exec();
+        return res.status(201).json({ success: true, updatedMenu })
+    } catch (error) {
+        return res.status(500).json(error.message)
+    }
+}
+
 module.exports = {
     addMenu,
-    getMenues, getMenu, updateMenu, deleteMenu
+    getMenues,
+    getMenu, 
+    updateMenu, 
+    deleteMenu,
+    reviewByCustomer
 }

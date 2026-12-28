@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { fetchOrder } from '../api/restaurant'
 import { errorMessage } from '../api/client'
+import { DeliveryMap } from '../components/DeliveryMap'
 import { OrderItems } from '../components/OrderItems'
+import { OrderReview } from '../components/OrderReview'
 import { OrderTimeline } from '../components/OrderTimeline'
 import { PageSpinner } from '../components/Spinner'
 import { isActiveOrder, normalizeStatus } from '../lib/orderFlow'
@@ -109,11 +111,13 @@ export function OrderDetailsPage() {
               <OrderTimeline order={order} />
             </article>
           )}
+          {order.orderType === 'delivery' && order.status !== 'cancelled' && <DeliveryMap order={order} />}
           <article className={`${panel} ${stack}`}>
             <h3 className="font-serif text-2xl font-medium">{t('items')}</h3>
             <OrderItems items={order.items} detailed />
             <strong className="font-serif text-3xl font-medium">{money(order.subtotal)}</strong>
           </article>
+          <OrderReview order={order} />
         </div>
       )}
     </div>

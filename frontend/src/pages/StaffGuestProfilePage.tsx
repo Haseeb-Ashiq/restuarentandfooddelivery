@@ -6,6 +6,7 @@ import { fetchAllCustomerOrders } from '../api/restaurant'
 import { OrderItems } from '../components/OrderItems'
 import { BusyOverlay, PageSpinner } from '../components/Spinner'
 import { formatAddress, mediaUrl, money, refName, when } from '../lib/format'
+import { dishReviews, reviewCustomerId, reviewRating } from '../lib/reviews'
 import { canAccess } from '../lib/roles'
 import { normalizeStatus } from '../lib/orderFlow'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
@@ -14,12 +15,6 @@ import { removeCustomer } from '../store/slices/peopleSlice'
 import { orderTypeLabel, statusLabel, useI18n } from '../i18n/LanguageContext'
 import type { Customer, Order } from '../types'
 import { alert, btnDanger, btnGhost, btnSmall, empty, kicker, muted, panel, pill, stack, stats, title } from '../ui'
-
-const dummyReviews = [
-  { id: 'one', nameKey: 'dummyReviewerOne', bodyKey: 'dummyReviewOne', rating: 5, when: '2026-12-18T19:20:00.000Z' },
-  { id: 'two', nameKey: 'dummyReviewerTwo', bodyKey: 'dummyReviewTwo', rating: 4, when: '2026-12-12T18:05:00.000Z' },
-  { id: 'three', nameKey: 'dummyReviewerThree', bodyKey: 'dummyReviewThree', rating: 5, when: '2026-12-04T20:40:00.000Z' },
-] as const
 
 function ProfilePhoto({ customer }: { customer: Customer }) {
   const photo = mediaUrl(customer.image?.url)
@@ -60,6 +55,7 @@ export function StaffGuestProfilePage() {
   const dispatch = useAppDispatch()
   const staff = useAppSelector((state) => state.auth.staff)
   const saving = useAppSelector((state) => state.people.saving)
+  const menus = useAppSelector((state) => state.catalog.menus)
   const [customer, setCustomer] = useState<Customer | null>(null)
   const [orders, setOrders] = useState<Order[]>([])
   const [error, setError] = useState<string | null>(null)
@@ -95,14 +91,30 @@ export function StaffGuestProfilePage() {
     }
   }, [id])
 
+  const guestReviews = useMemo(() => {
+    if (!customer?._id) return []
+    return menus.flatMap((menu) =>
+      dishReviews(menu)
+        .filter((review) => reviewCustomerId(review) === customer._id)
+        .map((review, index) => ({
+          id: review._id ?? `${menu._id}-${index}`,
+          dish: menu.name,
+          body: review.review ?? '',
+          rating: reviewRating(review),
+        })),
+    )
+  }, [customer?._id, menus])
+
   const totals = useMemo(() => {
     const spent = orders
       .filter((order) => normalizeStatus(order) !== 'cancelled')
       .reduce((sum, order) => sum + (Number(order.subtotal) || 0), 0)
     const average =
-      dummyReviews.reduce((sum, review) => sum + review.rating, 0) / dummyReviews.length
+      guestReviews.length === 0
+        ? 0
+        : guestReviews.reduce((sum, review) => sum + review.rating, 0) / guestReviews.length
     return { spent, average }
-  }, [orders])
+  }, [orders, guestReviews])
 
   async function onDelete() {
     if (!customer) return
@@ -248,32 +260,36 @@ export function StaffGuestProfilePage() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 className="font-serif text-2xl font-medium">{t('guestReviews')}</h3>
-                <p className={`${muted} mt-1 text-sm`}>{t('guestReviewsLead')}</p>
-              </div>
-              <span className={pill('reserved')}>{t('guestReviewsDummy')}</span>
-            </div>
-            <div className="flex flex-wrap items-end gap-4">
-              <div>
-                <p className={`${muted} text-sm`}>{t('averageRating')}</p>
-                <p className="font-serif text-4xl font-medium">{totals.average.toFixed(1)}</p>
-              </div>
-              <div>
-                <Stars rating={Math.round(totals.average)} />
-                <p className={`${muted} text-sm`}>{t('reviewCount', { count: dummyReviews.length })}</p>
+                <p className={`${muted} mt-1 text-sm`}>{t('guestReviewsLiveLead')}</p>
               </div>
             </div>
-            <div className="grid gap-3">
-              {dummyReviews.map((review) => (
-                <article className="rounded-2xl border border-line bg-cream/60 p-4" key={review.id}>
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <strong>{t(review.nameKey)}</strong>
-                    <Stars rating={review.rating} />
+            {guestReviews.length === 0 ? (
+              <p className={empty}>{t('noGuestReviews')}</p>
+            ) : (
+              <>
+                <div className="flex flex-wrap items-end gap-4">
+                  <div>
+                    <p className={`${muted} text-sm`}>{t('averageRating')}</p>
+                    <p className="font-serif text-4xl font-medium">{totals.average.toFixed(1)}</p>
                   </div>
-                  <p className={`${muted} mt-1 text-sm`}>{when(review.when)}</p>
-                  <p className="mt-2">{t(review.bodyKey)}</p>
-                </article>
-              ))}
-            </div>
+                  <div>
+                    <Stars rating={Math.round(totals.average)} />
+                    <p className={`${muted} text-sm`}>{t('reviewCount', { count: guestReviews.length })}</p>
+                  </div>
+                </div>
+                <div className="grid gap-3">
+                  {guestReviews.map((review) => (
+                    <article className="rounded-2xl border border-line bg-cream/60 p-4" key={review.id}>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <strong>{review.dish}</strong>
+                        <Stars rating={Math.round(review.rating)} />
+                      </div>
+                      <p className="mt-2">{review.body}</p>
+                    </article>
+                  ))}
+                </div>
+              </>
+            )}
           </section>
         </div>
       )}

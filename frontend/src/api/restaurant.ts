@@ -74,6 +74,11 @@ export async function deleteMenu(id: string) {
   await api.delete(`/api/v1/menu/delete-menu/${id}`)
 }
 
+export async function reviewMenuItem(id: string, input: { review: string; rating: string; customerId: string }) {
+  const { data } = await api.patch(`/api/v1/customer/reviewbycusmter/${id}`, input)
+  return data.updatedMenu as MenuItem
+}
+
 export async function fetchTables() {
   const { data } = await api.get('/api/v1/table/get-tables')
   return (data.data.tables ?? []) as DiningTable[]

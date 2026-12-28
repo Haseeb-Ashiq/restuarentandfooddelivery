@@ -5,6 +5,7 @@ const multer = require('multer');
 const { authMiddleware } = require('../middlewares/auth.middleware');
 const { customerAuthMiddleware } = require('../middlewares/customer.auth.middleware');
 const { deleteCustomer, updateCustomer, getCustomer, getStaffCustomer, getCustomers, login, register, getCustomerMessages, addCustomerMessage, getStaffMessageThreads, getStaffCustomerMessages, replyStaffCustomerMessage } = require('../controllers/customer.controller');
+const { reviewByCustomer } = require('../controllers/menu.controller');
 
 const uploadDir = path.join(__dirname, '../uploads');
 if (!fs.existsSync(uploadDir)) {
@@ -37,4 +38,5 @@ customerRouter.post('/staff-messages/:customerId', authMiddleware, replyStaffCus
 customerRouter.get('/get-customer/:id', customerAuthMiddleware, getCustomer);
 customerRouter.patch('/update-customer/:id', customerAuthMiddleware, upload.single('image'), updateCustomer);
 customerRouter.delete('/delete-customer/:id', authMiddleware, deleteCustomer);
+customerRouter.patch('/reviewbycusmter/:id',customerAuthMiddleware,reviewByCustomer);
 module.exports = customerRouter;

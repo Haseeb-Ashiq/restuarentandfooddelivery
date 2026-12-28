@@ -67,7 +67,8 @@ function usesCustomerAuth(url = '') {
   return (
     url.includes('/api/v1/customer/get-customer/') ||
     url.includes('/api/v1/customer/update-customer/') ||
-    url.includes('/api/v1/customer/messages')
+    url.includes('/api/v1/customer/messages') ||
+    url.includes('/api/v1/customer/reviewbycusmter/')
   )
 }
 
