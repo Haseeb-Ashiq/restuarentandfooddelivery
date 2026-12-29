@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { ConfirmDialog } from '../components/ConfirmDialog'
 import { OrderItemPhoto } from '../components/OrderItems'
 import { PaymentPicker } from '../components/PaymentPicker'
 import { BusyOverlay, ButtonBusy, PageSpinner, Spinner } from '../components/Spinner'
@@ -38,6 +39,7 @@ export function StaffTicketPage() {
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod | ''>('')
   const [filter, setFilter] = useState('all')
   const [query, setQuery] = useState('')
+  const [pendingRemove, setPendingRemove] = useState<DraftLine | null>(null)
 
   useEffect(() => {
     void dispatch(loadCatalog())
@@ -173,7 +175,18 @@ export function StaffTicketPage() {
                       {count > 0 ? (
                         <div className="mt-auto flex items-center justify-between gap-2 pt-1">
                           <div className="inline-flex items-center rounded-full border border-line">
-                            <button type="button" className="size-7 text-sm" onClick={() => changeQuantity(item._id, count - 1)}>
+                            <button
+                              type="button"
+                              className="size-7 text-sm"
+                              onClick={() => {
+                                if (count <= 1) {
+                                  const line = lines.find((entry) => entry.menuItem === item._id)
+                                  if (line) setPendingRemove(line)
+                                  return
+                                }
+                                changeQuantity(item._id, count - 1)
+                              }}
+                            >
                               −
                             </button>
                             <span className="text-sm">{count}</span>
@@ -219,7 +232,7 @@ export function StaffTicketPage() {
                   <button
                     type="button"
                     className="text-sm text-danger"
-                    onClick={() => changeQuantity(line.menuItem, 0)}
+                    onClick={() => setPendingRemove(line)}
                   >
                     {t('remove')}
                   </button>
@@ -302,6 +315,18 @@ export function StaffTicketPage() {
         </aside>
       </form>
       <BusyOverlay show={placing} label={t('sendingToKitchen')} />
+      <ConfirmDialog
+        open={Boolean(pendingRemove)}
+        title={t('confirmDelete')}
+        message={t('confirmRemoveNamed', { name: pendingRemove?.name ?? '' })}
+        confirmLabel={t('remove')}
+        onCancel={() => setPendingRemove(null)}
+        onConfirm={() => {
+          if (!pendingRemove) return
+          changeQuantity(pendingRemove.menuItem, 0)
+          setPendingRemove(null)
+        }}
+      />
     </div>
   )
 }

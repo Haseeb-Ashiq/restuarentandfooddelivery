@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { ConfirmDialog } from '../components/ConfirmDialog'
 import { Field } from '../components/Layout'
 import { LanguageSwitcher } from '../components/LanguageSwitcher'
 import { Logo } from '../components/Logo'
@@ -174,6 +175,7 @@ export function TablesPage() {
   const dispatch = useAppDispatch()
   const { tables, saving, busyId, status, error } = useAppSelector((state) => state.catalog)
   const [capacity, setCapacity] = useState('2')
+  const [pendingDelete, setPendingDelete] = useState<DiningTable | null>(null)
 
   useEffect(() => {
     void dispatch(loadCatalog())
@@ -207,16 +209,30 @@ export function TablesPage() {
       ) : (
         <div className={grid}>
           {tables.map((table) => (
-            <TableCard key={table._id} table={table} />
+            <TableCard key={table._id} table={table} onRemove={() => setPendingDelete(table)} />
           ))}
         </div>
       )}
       <BusyOverlay show={saving} label={busyId ? t('updating') : t('saving')} />
+      <ConfirmDialog
+        open={Boolean(pendingDelete)}
+        title={t('confirmDelete')}
+        message={t('confirmDeleteNamed', { name: pendingDelete ? String(pendingDelete.tableNumber) : '' })}
+        confirmLabel={t('remove')}
+        busy={saving}
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={() => {
+          if (!pendingDelete) return
+          void dispatch(removeTable(pendingDelete._id)).then((result) => {
+            if (removeTable.fulfilled.match(result)) setPendingDelete(null)
+          })
+        }}
+      />
     </div>
   )
 }
 
-function TableCard({ table }: { table: DiningTable }) {
+function TableCard({ table, onRemove }: { table: DiningTable; onRemove: () => void }) {
   const { t } = useI18n()
   const dispatch = useAppDispatch()
   const { saving, busyId } = useAppSelector((state) => state.catalog)
@@ -244,7 +260,7 @@ function TableCard({ table }: { table: DiningTable }) {
         </select>
         {rowBusy && <Spinner size="sm" />}
       </div>
-      <button className={`${btnDanger} w-fit`} disabled={saving} onClick={() => dispatch(removeTable(table._id))}>
+      <button className={`${btnDanger} w-fit`} disabled={saving} onClick={onRemove}>
         {rowBusy ? <Spinner size="sm" /> : null}
         {t('remove')}
       </button>

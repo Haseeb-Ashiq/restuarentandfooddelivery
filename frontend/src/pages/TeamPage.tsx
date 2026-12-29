@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { ConfirmDialog } from '../components/ConfirmDialog'
 import { Dialog, Field } from '../components/Layout'
 import { BusyOverlay, ButtonBusy, PageSpinner, Spinner } from '../components/Spinner'
 import { mediaUrl } from '../lib/format'
@@ -131,11 +132,13 @@ function TeamActions({
   allowed,
   canDelete,
   onEdit,
+  onDelete,
 }: {
   user: StaffUser
   allowed: boolean
   canDelete: boolean
   onEdit: (user: StaffUser) => void
+  onDelete: (user: StaffUser) => void
 }) {
   const { t } = useI18n()
   const dispatch = useAppDispatch()
@@ -175,7 +178,7 @@ function TeamActions({
           danger
           busy={rowBusy}
           disabled={saving}
-          onClick={() => dispatch(removeUser(user._id))}
+          onClick={() => onDelete(user)}
         >
           <TrashIcon />
         </IconButton>
@@ -196,6 +199,7 @@ export function TeamPage() {
   const [view, setView] = useState<ViewMode>(readViewMode)
   const [form, setForm] = useState(emptyForm)
   const [image, setImage] = useState<File | null>(null)
+  const [pendingDelete, setPendingDelete] = useState<StaffUser | null>(null)
   const allowed = staff?.role === 'admin' || staff?.role === 'manager'
   const assignable = staff?.role === 'admin' ? roles : roles.filter((role) => role !== 'admin')
 
@@ -346,6 +350,7 @@ export function TeamPage() {
                       allowed={allowed}
                       canDelete={user._id !== staff?._id}
                       onEdit={openEdit}
+                      onDelete={setPendingDelete}
                     />
                   </td>
                 </tr>
@@ -390,6 +395,7 @@ export function TeamPage() {
                   allowed={allowed}
                   canDelete={user._id !== staff?._id}
                   onEdit={openEdit}
+                  onDelete={setPendingDelete}
                 />
               </div>
             </article>
@@ -458,6 +464,19 @@ export function TeamPage() {
         </form>
       </Dialog>
       <BusyOverlay show={saving} label={busyId ? t('updating') : t('saving')} />
+      <ConfirmDialog
+        open={Boolean(pendingDelete)}
+        title={t('confirmDelete')}
+        message={t('confirmDeleteNamed', { name: pendingDelete?.name ?? '' })}
+        busy={saving}
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={() => {
+          if (!pendingDelete) return
+          void dispatch(removeUser(pendingDelete._id)).then((result) => {
+            if (removeUser.fulfilled.match(result)) setPendingDelete(null)
+          })
+        }}
+      />
     </div>
   )
 }

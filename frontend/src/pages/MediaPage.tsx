@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { ChangeEvent } from 'react'
 import { errorMessage } from '../api/client'
+import { ConfirmDialog } from '../components/ConfirmDialog'
 import { PageSpinner } from '../components/Spinner'
 import { removeFromLibrary, uploadToLibrary, useMediaLibrary } from '../lib/useMediaLibrary'
 import { mediaUrl, when } from '../lib/format'
@@ -23,6 +24,7 @@ export function MediaPage() {
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<Filter>('all')
   const [preview, setPreview] = useState<LibraryItem | null>(null)
+  const [pendingDelete, setPendingDelete] = useState<LibraryItem | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const visible = useMemo(() => {
@@ -49,12 +51,14 @@ export function MediaPage() {
     }
   }
 
-  async function onRemove(item: LibraryItem) {
+  async function onRemove() {
+    if (!pendingDelete) return
     setBusy(true)
     setError(null)
     try {
-      await removeFromLibrary(item.id)
-      if (preview?.id === item.id) setPreview(null)
+      await removeFromLibrary(pendingDelete.id)
+      if (preview?.id === pendingDelete.id) setPreview(null)
+      setPendingDelete(null)
     } catch (caught) {
       setError(errorMessage(caught) || t('couldNotDeleteMedia'))
     } finally {
@@ -99,7 +103,7 @@ export function MediaPage() {
             <strong>{preview.name}</strong>
             <span className={pill(preview.source === 'design' ? 'reserved' : 'available')}>{sourceLabel(preview.source, t)}</span>
             {preview.createdAt && <p className={muted}>{when(preview.createdAt)}</p>}
-            <button className={`${btnDanger} w-fit`} type="button" disabled={busy} onClick={() => void onRemove(preview)}>
+            <button className={`${btnDanger} w-fit`} type="button" disabled={busy} onClick={() => setPendingDelete(preview)}>
               {t('delete')}
             </button>
           </div>
@@ -122,13 +126,21 @@ export function MediaPage() {
                 <strong className="truncate">{item.name}</strong>
                 <span className={pill(item.source === 'design' ? 'reserved' : 'available')}>{sourceLabel(item.source, t)}</span>
               </div>
-              <button className={`${btnDanger} w-fit`} type="button" disabled={busy} onClick={() => void onRemove(item)}>
+              <button className={`${btnDanger} w-fit`} type="button" disabled={busy} onClick={() => setPendingDelete(item)}>
                 {t('delete')}
               </button>
             </article>
           ))}
         </div>
       )}
+      <ConfirmDialog
+        open={Boolean(pendingDelete)}
+        title={t('confirmDelete')}
+        message={t('confirmDeleteNamed', { name: pendingDelete?.name ?? '' })}
+        busy={busy}
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={() => void onRemove()}
+      />
     </div>
   )
 }

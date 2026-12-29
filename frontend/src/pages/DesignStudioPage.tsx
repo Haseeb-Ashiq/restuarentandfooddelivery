@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { deleteDesign, fetchDesigns } from '../api/restaurant'
 import { errorMessage } from '../api/client'
+import { ConfirmDialog } from '../components/ConfirmDialog'
 import { PageSpinner } from '../components/Spinner'
 import { mediaUrl, when } from '../lib/format'
 import { useI18n } from '../i18n/LanguageContext'
@@ -14,6 +15,7 @@ export function DesignStudioPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
+  const [pendingDelete, setPendingDelete] = useState<Design | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -33,12 +35,14 @@ export function DesignStudioPage() {
     }
   }, [])
 
-  async function onDelete(design: Design) {
-    setBusyId(design._id)
+  async function onDelete() {
+    if (!pendingDelete) return
+    setBusyId(pendingDelete._id)
     setError(null)
     try {
-      await deleteDesign(design._id)
-      setDesigns((current) => current.filter((row) => row._id !== design._id))
+      await deleteDesign(pendingDelete._id)
+      setDesigns((current) => current.filter((row) => row._id !== pendingDelete._id))
+      setPendingDelete(null)
     } catch (reason) {
       setError(errorMessage(reason))
     } finally {
@@ -96,7 +100,7 @@ export function DesignStudioPage() {
                   className={btnDanger}
                   type="button"
                   disabled={busyId === design._id}
-                  onClick={() => void onDelete(design)}
+                  onClick={() => setPendingDelete(design)}
                 >
                   {t('delete')}
                 </button>
@@ -105,6 +109,14 @@ export function DesignStudioPage() {
           ))}
         </div>
       )}
+      <ConfirmDialog
+        open={Boolean(pendingDelete)}
+        title={t('confirmDelete')}
+        message={t('confirmDeleteNamed', { name: pendingDelete?.name ?? '' })}
+        busy={Boolean(busyId)}
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={() => void onDelete()}
+      />
     </div>
   )
 }

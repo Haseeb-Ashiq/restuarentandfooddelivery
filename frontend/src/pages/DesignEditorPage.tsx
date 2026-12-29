@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Canvas, Circle, Ellipse, FabricImage, FabricObject, IText, Line, Polygon, Rect, Textbox, Triangle } from 'fabric'
 import { fetchDesign, saveDesign, updateMenu } from '../api/restaurant'
 import { errorMessage } from '../api/client'
+import { ConfirmDialog } from '../components/ConfirmDialog'
 import { PageSpinner } from '../components/Spinner'
 import {
   applyBlankCanvas,
@@ -109,6 +110,7 @@ export function DesignEditorPage() {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [ready, setReady] = useState(false)
+  const [pendingDelete, setPendingDelete] = useState<'object' | 'canvas' | null>(null)
   sizeRef.current = { width, height }
 
   const shapes: { kind: ShapeKind; label: MessageKey }[] = [
@@ -223,9 +225,7 @@ export function DesignEditorPage() {
       if (active?.isEditing) return
       if ((event.key === 'Delete' || event.key === 'Backspace') && active) {
         event.preventDefault()
-        canvas.remove(active)
-        canvas.discardActiveObject()
-        canvas.requestRenderAll()
+        setPendingDelete('object')
       }
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'z') {
         event.preventDefault()
@@ -295,6 +295,16 @@ export function DesignEditorPage() {
     historyRef.current = historyRef.current.slice(0, historyIndex.current + 1)
     historyRef.current.push(JSON.stringify(canvas.toJSON()))
     historyIndex.current = historyRef.current.length - 1
+    setSelected(null)
+  }
+
+  function deleteSelectedObject() {
+    const canvas = fabricRef.current
+    const object = canvas?.getActiveObject()
+    if (!canvas || !object) return
+    canvas.remove(object)
+    canvas.discardActiveObject()
+    canvas.requestRenderAll()
     setSelected(null)
   }
 
@@ -452,8 +462,8 @@ export function DesignEditorPage() {
     if (action === 'front') canvas.bringObjectToFront(object)
     if (action === 'back') canvas.sendObjectToBack(object)
     if (action === 'delete') {
-      canvas.remove(object)
-      canvas.discardActiveObject()
+      setPendingDelete('object')
+      return
     }
     if (action === 'duplicate') {
       void object.clone().then((clone: FabricObject) => {
@@ -536,7 +546,7 @@ export function DesignEditorPage() {
         <div className="flex w-full min-w-0 max-w-full items-center gap-2 overflow-x-auto lg:w-auto">
           <button className={toolBtn} type="button" onClick={() => void undo()}>{t('undo')}</button>
           <button className={toolBtn} type="button" onClick={() => void redo()}>{t('redo')}</button>
-          <button className={toolBtn} type="button" onClick={clearCanvas}>{t('clearCanvas')}</button>
+          <button className={toolBtn} type="button" onClick={() => setPendingDelete('canvas')}>{t('clearCanvas')}</button>
           <button className={toolBtn} type="button" onClick={() => void download()}>{t('downloadPng')}</button>
           <button className={`${btn} shrink-0 whitespace-nowrap`} type="button" disabled={saving} onClick={() => void persist()}>
             {saving ? t('saving') : t('saveDesign')}
@@ -643,7 +653,7 @@ export function DesignEditorPage() {
             </Section>
             <Section title={t('sectionCanvas')}>
               <div className="grid grid-cols-2 gap-2">
-                <button className={toolBtn} type="button" onClick={clearCanvas}>{t('clearCanvas')}</button>
+                <button className={toolBtn} type="button" onClick={() => setPendingDelete('canvas')}>{t('clearCanvas')}</button>
                 <button className={toolBtn} type="button" onClick={() => void startTemplate(kind, width, height)}>{t('resetTemplate')}</button>
               </div>
             </Section>
@@ -766,6 +776,18 @@ export function DesignEditorPage() {
           </div>
         </aside>
       </div>
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        title={t('confirmDelete')}
+        message={pendingDelete === 'canvas' ? t('confirmClearCanvas') : t('confirmDeleteObject')}
+        confirmLabel={pendingDelete === 'canvas' ? t('clearCanvas') : t('delete')}
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={() => {
+          if (pendingDelete === 'canvas') clearCanvas()
+          if (pendingDelete === 'object') deleteSelectedObject()
+          setPendingDelete(null)
+        }}
+      />
     </div>
   )
 }

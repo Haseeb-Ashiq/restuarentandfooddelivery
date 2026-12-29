@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { ConfirmDialog } from '../components/ConfirmDialog'
 import { BusyOverlay, PageSpinner, Spinner } from '../components/Spinner'
 import { mediaUrl } from '../lib/format'
 import { canAccess } from '../lib/roles'
@@ -117,9 +118,8 @@ function GuestName({ customer }: { customer: Customer }) {
   )
 }
 
-function GuestActions({ customer }: { customer: Customer }) {
+function GuestActions({ customer, onDelete }: { customer: Customer; onDelete: (customer: Customer) => void }) {
   const { t } = useI18n()
-  const dispatch = useAppDispatch()
   const staff = useAppSelector((state) => state.auth.staff)
   const { saving, busyId } = useAppSelector((state) => state.people)
   const rowBusy = saving && busyId === customer._id
@@ -142,7 +142,7 @@ function GuestActions({ customer }: { customer: Customer }) {
         danger
         busy={rowBusy}
         disabled={saving}
-        onClick={() => dispatch(removeCustomer(customer._id))}
+        onClick={() => onDelete(customer)}
       >
         <TrashIcon />
       </IconButton>
@@ -156,6 +156,7 @@ export function StaffGuestsPage() {
   const { customers, status, saving, error } = useAppSelector((state) => state.people)
   const [view, setView] = useState<ViewMode>(readViewMode)
   const [query, setQuery] = useState('')
+  const [pendingDelete, setPendingDelete] = useState<Customer | null>(null)
 
   useEffect(() => {
     void dispatch(loadCustomers())
@@ -234,7 +235,7 @@ export function StaffGuestsPage() {
                   <td>{customer.phone || '—'}</td>
                   <td>{customer.loyaltyPoints ?? 0}</td>
                   <td>
-                    <GuestActions customer={customer} />
+                    <GuestActions customer={customer} onDelete={setPendingDelete} />
                   </td>
                 </tr>
               ))}
@@ -259,13 +260,26 @@ export function StaffGuestsPage() {
                   <b className="ms-2 font-serif text-2xl font-medium">{customer.loyaltyPoints ?? 0}</b>
                 </p>
                 {customer.notes && <p className={`${muted} text-sm`}>{customer.notes}</p>}
-                <GuestActions customer={customer} />
+                <GuestActions customer={customer} onDelete={setPendingDelete} />
               </div>
             </article>
           ))}
         </div>
       )}
       <BusyOverlay show={saving} label={t('deletingGuest')} />
+      <ConfirmDialog
+        open={Boolean(pendingDelete)}
+        title={t('confirmDelete')}
+        message={t('confirmDeleteNamed', { name: pendingDelete?.name ?? '' })}
+        busy={saving}
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={() => {
+          if (!pendingDelete) return
+          void dispatch(removeCustomer(pendingDelete._id)).then((result) => {
+            if (removeCustomer.fulfilled.match(result)) setPendingDelete(null)
+          })
+        }}
+      />
     </div>
   )
 }

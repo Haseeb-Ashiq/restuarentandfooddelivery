@@ -593,7 +593,7 @@ export function Dialog({
 }) {
   if (!open) return null
   return (
-    <div className={`fixed inset-0 grid place-items-center bg-ink/45 p-4 ${wide ? 'z-40' : 'z-30'}`} onClick={onClose}>
+    <div className={`fixed inset-0 grid place-items-center bg-ink/45 p-4 ${wide ? 'z-40' : 'z-50'}`} onClick={onClose}>
       <div className={`w-full rounded-2xl bg-paper p-4 ${wide ? 'max-w-3xl' : 'max-w-lg'}`} onClick={(event) => event.stopPropagation()}>
         <div className="mb-3 flex items-center justify-between gap-3">
           <h2 className={title}>{heading}</h2>

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { money, mediaUrl } from '../lib/format'
+import { ConfirmDialog } from '../components/ConfirmDialog'
 import { Field } from '../components/Layout'
 import { PaymentPicker } from '../components/PaymentPicker'
 import { OrderItemPhoto } from '../components/OrderItems'
@@ -22,6 +23,8 @@ export function CartPage() {
   const dispatch = useAppDispatch()
   const paths = guestPaths(Boolean(customer))
   const total = items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0)
+  const [pendingRemove, setPendingRemove] = useState<{ menuItem: string; name: string } | null>(null)
+  const [confirmClear, setConfirmClear] = useState(false)
 
   return (
     <div className={page}>
@@ -47,7 +50,18 @@ export function CartPage() {
                     </div>
                   </div>
                   <div className="inline-flex items-center rounded-full border border-line">
-                    <button className="size-8" onClick={() => dispatch(setQuantity({ menuItem: item.menuItem, quantity: item.quantity - 1 }))}>−</button>
+                    <button
+                      className="size-8"
+                      onClick={() => {
+                        if (item.quantity <= 1) {
+                          setPendingRemove({ menuItem: item.menuItem, name: item.name })
+                          return
+                        }
+                        dispatch(setQuantity({ menuItem: item.menuItem, quantity: item.quantity - 1 }))
+                      }}
+                    >
+                      −
+                    </button>
                     <span>{item.quantity}</span>
                     <button className="size-8" onClick={() => dispatch(setQuantity({ menuItem: item.menuItem, quantity: item.quantity + 1 }))}>+</button>
                   </div>
@@ -60,7 +74,7 @@ export function CartPage() {
                     dispatch(setNote({ menuItem: item.menuItem, specialInstructions: event.target.value }))
                   }
                 />
-                <button className={`${btnDanger} w-fit`} onClick={() => dispatch(removeFromCart(item.menuItem))}>
+                <button className={`${btnDanger} w-fit`} onClick={() => setPendingRemove({ menuItem: item.menuItem, name: item.name })}>
                   {t('remove')}
                 </button>
               </article>
@@ -70,10 +84,33 @@ export function CartPage() {
             <h3 className="font-serif text-3xl font-medium">{money(total)}</h3>
             <p className={muted}>{t('plates', { count: items.reduce((sum, item) => sum + item.quantity, 0) })}</p>
             <Link className={btn} to={paths.checkout}>{t('checkout')}</Link>
-            <button className={btnGhost} onClick={() => dispatch(clearCart())}>{t('clearCart')}</button>
+            <button className={btnGhost} onClick={() => setConfirmClear(true)}>{t('clearCart')}</button>
           </aside>
         </div>
       )}
+      <ConfirmDialog
+        open={Boolean(pendingRemove)}
+        title={t('confirmDelete')}
+        message={t('confirmRemoveNamed', { name: pendingRemove?.name ?? '' })}
+        confirmLabel={t('remove')}
+        onCancel={() => setPendingRemove(null)}
+        onConfirm={() => {
+          if (!pendingRemove) return
+          dispatch(removeFromCart(pendingRemove.menuItem))
+          setPendingRemove(null)
+        }}
+      />
+      <ConfirmDialog
+        open={confirmClear}
+        title={t('confirmDelete')}
+        message={t('confirmClearCart')}
+        confirmLabel={t('clearCart')}
+        onCancel={() => setConfirmClear(false)}
+        onConfirm={() => {
+          dispatch(clearCart())
+          setConfirmClear(false)
+        }}
+      />
     </div>
   )
 }

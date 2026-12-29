@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { ConfirmDialog } from '../components/ConfirmDialog'
 import { Dialog, Field } from '../components/Layout'
 import { ImageSourceField } from '../components/MediaPicker'
 import { splitPicked, type PickedImage } from '../lib/mediaLibrary'
@@ -128,7 +129,15 @@ function MenuPhoto({ item, className }: { item: MenuItem; className: string }) {
   return <img className={`object-cover object-center ${className}`} src={photo} alt={item.name} onError={() => setFailed(true)} />
 }
 
-function MenuActions({ item, onEdit }: { item: MenuItem; onEdit: (item: MenuItem) => void }) {
+function MenuActions({
+  item,
+  onEdit,
+  onDelete,
+}: {
+  item: MenuItem
+  onEdit: (item: MenuItem) => void
+  onDelete: (item: MenuItem) => void
+}) {
   const { t } = useI18n()
   const dispatch = useAppDispatch()
   const { saving, busyId } = useAppSelector((state) => state.catalog)
@@ -162,7 +171,7 @@ function MenuActions({ item, onEdit }: { item: MenuItem; onEdit: (item: MenuItem
         danger
         busy={rowBusy}
         disabled={saving}
-        onClick={() => dispatch(removeMenu(item._id))}
+        onClick={() => onDelete(item)}
       >
         <TrashIcon />
       </IconButton>
@@ -183,6 +192,7 @@ export function MenuAdminPage() {
   const [categoryFilter, setCategoryFilter] = useState('all')
   const [availability, setAvailability] = useState<AvailabilityFilter>('all')
   const [featuredOnly, setFeaturedOnly] = useState(false)
+  const [pendingDelete, setPendingDelete] = useState<MenuItem | null>(null)
   const names = new Map(categories.map((category) => [category._id, category.name]))
   const visible = menus.filter((item) => {
     const haystack = `${item.name} ${item.description ?? ''} ${names.get(categoryId(item.category)) ?? ''}`.toLowerCase()
@@ -367,7 +377,7 @@ export function MenuAdminPage() {
                     </div>
                   </td>
                   <td>
-                    <MenuActions item={item} onEdit={openEdit} />
+                    <MenuActions item={item} onEdit={openEdit} onDelete={setPendingDelete} />
                   </td>
                 </tr>
               ))}
@@ -403,7 +413,7 @@ export function MenuAdminPage() {
                   </span>
                   {item.isFeatured && <span className={pill('ready')}>{t('featured')}</span>}
                 </div>
-                <MenuActions item={item} onEdit={openEdit} />
+                <MenuActions item={item} onEdit={openEdit} onDelete={setPendingDelete} />
               </div>
             </article>
           ))}
@@ -459,6 +469,19 @@ export function MenuAdminPage() {
         </form>
       </Dialog>
       <BusyOverlay show={saving} label={busyId ? t('updating') : t('saving')} />
+      <ConfirmDialog
+        open={Boolean(pendingDelete)}
+        title={t('confirmDelete')}
+        message={t('confirmDeleteNamed', { name: pendingDelete?.name ?? '' })}
+        busy={saving}
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={() => {
+          if (!pendingDelete) return
+          void dispatch(removeMenu(pendingDelete._id)).then((result) => {
+            if (removeMenu.fulfilled.match(result)) setPendingDelete(null)
+          })
+        }}
+      />
     </div>
   )
 }

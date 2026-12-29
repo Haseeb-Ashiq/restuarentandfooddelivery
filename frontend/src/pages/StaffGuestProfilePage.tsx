@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { fetchStaffCustomer } from '../api/auth'
 import { errorMessage } from '../api/client'
 import { fetchAllCustomerOrders } from '../api/restaurant'
+import { ConfirmDialog } from '../components/ConfirmDialog'
 import { OrderItems } from '../components/OrderItems'
 import { BusyOverlay, PageSpinner } from '../components/Spinner'
 import { formatAddress, mediaUrl, money, refName, when } from '../lib/format'
@@ -60,6 +61,7 @@ export function StaffGuestProfilePage() {
   const [orders, setOrders] = useState<Order[]>([])
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
+  const [confirmDelete, setConfirmDelete] = useState(false)
 
   useEffect(() => {
     void dispatch(loadCatalog())
@@ -119,7 +121,10 @@ export function StaffGuestProfilePage() {
   async function onDelete() {
     if (!customer) return
     const result = await dispatch(removeCustomer(customer._id))
-    if (removeCustomer.fulfilled.match(result)) navigate('/staff/customers')
+    if (removeCustomer.fulfilled.match(result)) {
+      setConfirmDelete(false)
+      navigate('/staff/customers')
+    }
   }
 
   return (
@@ -199,7 +204,7 @@ export function StaffGuestProfilePage() {
                   {t('openGuestMessages')}
                 </Link>
               )}
-              <button className={btnDanger} type="button" disabled={saving} onClick={() => void onDelete()}>
+              <button className={btnDanger} type="button" disabled={saving} onClick={() => setConfirmDelete(true)}>
                 {t('delete')}
               </button>
             </div>
@@ -294,6 +299,14 @@ export function StaffGuestProfilePage() {
         </div>
       )}
       <BusyOverlay show={saving} label={t('deletingGuest')} />
+      <ConfirmDialog
+        open={confirmDelete}
+        title={t('confirmDelete')}
+        message={t('confirmDeleteNamed', { name: customer?.name ?? '' })}
+        busy={saving}
+        onCancel={() => setConfirmDelete(false)}
+        onConfirm={() => void onDelete()}
+      />
     </div>
   )
 }

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
+import { ConfirmDialog } from '../components/ConfirmDialog'
 import { Dialog, Field } from '../components/Layout'
 import { ImageSourceField } from '../components/MediaPicker'
 import { BusyOverlay, ButtonBusy, PageSpinner, Spinner } from '../components/Spinner'
@@ -124,7 +125,15 @@ function CategoryPhoto({ category, className }: { category: Category; className:
   return <img className={`object-cover ${className}`} src={photo} alt={category.name} onError={() => setFailed(true)} />
 }
 
-function CategoryActions({ category, onEdit }: { category: Category; onEdit: (category: Category) => void }) {
+function CategoryActions({
+  category,
+  onEdit,
+  onDelete,
+}: {
+  category: Category
+  onEdit: (category: Category) => void
+  onDelete: (category: Category) => void
+}) {
   const { t } = useI18n()
   const dispatch = useAppDispatch()
   const { saving, busyId } = useAppSelector((state) => state.catalog)
@@ -149,7 +158,7 @@ function CategoryActions({ category, onEdit }: { category: Category; onEdit: (ca
         danger
         busy={rowBusy}
         disabled={saving}
-        onClick={() => dispatch(removeCategory(category._id))}
+        onClick={() => onDelete(category)}
       >
         <TrashIcon />
       </IconButton>
@@ -167,6 +176,7 @@ export function CategoriesPage() {
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
   const [image, setImage] = useState<PickedImage | null>(null)
+  const [pendingDelete, setPendingDelete] = useState<Category | null>(null)
 
   useEffect(() => {
     void dispatch(loadCatalog())
@@ -288,7 +298,7 @@ export function CategoriesPage() {
                     </span>
                   </td>
                   <td>
-                    <CategoryActions category={category} onEdit={openEdit} />
+                    <CategoryActions category={category} onEdit={openEdit} onDelete={setPendingDelete} />
                   </td>
                 </tr>
               ))}
@@ -310,7 +320,7 @@ export function CategoriesPage() {
                     {category.isActive === false ? t('hidden') : t('shown')}
                   </span>
                 </div>
-                <CategoryActions category={category} onEdit={openEdit} />
+                <CategoryActions category={category} onEdit={openEdit} onDelete={setPendingDelete} />
               </div>
             </article>
           ))}
@@ -343,6 +353,19 @@ export function CategoriesPage() {
         </form>
       </Dialog>
       <BusyOverlay show={saving} label={busyId ? t('updating') : t('saving')} />
+      <ConfirmDialog
+        open={Boolean(pendingDelete)}
+        title={t('confirmDelete')}
+        message={t('confirmDeleteNamed', { name: pendingDelete?.name ?? '' })}
+        busy={saving}
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={() => {
+          if (!pendingDelete) return
+          void dispatch(removeCategory(pendingDelete._id)).then((result) => {
+            if (removeCategory.fulfilled.match(result)) setPendingDelete(null)
+          })
+        }}
+      />
     </div>
   )
 }
