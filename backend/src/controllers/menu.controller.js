@@ -1,5 +1,5 @@
 const menuModels = require("../models/menu.models");
-const { publicUrl, readMediaUrls, rememberUploadedFiles, resolveMediaUrls } = require("../services/media.service");
+const { publicUrl, readMediaUrls, rememberUploadedFiles, resolveMediaUrls, deleteUnusedMedia } = require("../services/media.service");
 
 /**
  * @function isMenuExist to find already existed menu
@@ -94,6 +94,10 @@ const updateMenu = async (req, res) => {
             updates.images = [...files.map((file) => publicUrl(file)), ...mediaUrls];
         }
         const updatedMenu = await menuModels.findByIdAndUpdate(id, updates, { new: true }).exec();
+        if (updates.images) {
+            const replaced = (existing.images || []).filter((url) => !updates.images.includes(url));
+            await deleteUnusedMedia(replaced);
+        }
         return res.status(200).json({ data: { updatedMenu } });
     } catch (error) {
         return res.status(error.status || 500).json({ message: error.message });
@@ -103,7 +107,8 @@ const updateMenu = async (req, res) => {
 
 const deleteMenu = async (req, res) => {
     try {
-        await menuModels.findByIdAndDelete(req.params.id).exec();
+        const menu = await menuModels.findByIdAndDelete(req.params.id).exec();
+        await deleteUnusedMedia(menu?.images || []);
         return res.status(201).json({ msg: 'menu deleted.' })
     } catch (error) {
         return res.status(500).json(error.message)

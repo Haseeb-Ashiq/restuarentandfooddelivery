@@ -1,10 +1,48 @@
+const fs = require('fs');
+const path = require('path');
 const mediaModels = require('../models/media.models');
 const menuModels = require('../models/menu.models');
 const catagoryModels = require('../models/catagory.models');
 const designModels = require('../models/design.models');
 
+const uploadsDir = path.join(__dirname, '../uploads');
+
 function publicUrl(file) {
   return `localhost:5000/public/${file.filename}`;
+}
+
+function filenameFromMedia(media) {
+  if (media?.filename) return path.basename(media.filename);
+  const url = String(media?.url || media || '');
+  const marker = '/public/';
+  const index = url.indexOf(marker);
+  if (index === -1) return '';
+  return path.basename(decodeURIComponent(url.slice(index + marker.length).split('?')[0]));
+}
+
+function deleteStoredFile(media) {
+  const filename = filenameFromMedia(media);
+  if (!filename || filename === '.' || filename === '..') return;
+  const filePath = path.join(uploadsDir, filename);
+  if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
+}
+
+async function detachMediaUrl(url) {
+  if (!url) return;
+  await Promise.all([
+    menuModels.updateMany({ images: url }, { $pull: { images: url } }).exec(),
+    catagoryModels.updateMany({ 'image.url': url }, { $set: { image: { name: '', url: '' } } }).exec(),
+    designModels.updateMany({ preview: url }, { $unset: { preview: 1 } }).exec(),
+  ]);
+}
+
+async function deleteUnusedMedia(urls) {
+  const unique = [...new Set((urls || []).filter(Boolean))];
+  for (const url of unique) {
+    if (await mediaInUse(url)) continue;
+    deleteStoredFile(url);
+    await mediaModels.deleteOne({ url }).exec();
+  }
 }
 
 function readMediaUrls(body = {}) {
@@ -70,7 +108,7 @@ async function syncHouseMedia() {
 
   for (const menu of menus) {
     for (const url of menu.images || []) {
-      await rememberMedia({ name: menu.name, url, source: 'menu' });
+      await rememberMedia({ name: menu.name, url, filename: filenameFromMedia(url), source: 'menu' });
     }
   }
   for (const category of categories) {
@@ -78,13 +116,19 @@ async function syncHouseMedia() {
       await rememberMedia({
         name: category.image.name || category.name,
         url: category.image.url,
+        filename: filenameFromMedia(category.image.url),
         source: 'category',
       });
     }
   }
   for (const design of designs) {
     if (design.preview) {
-      await rememberMedia({ name: design.name, url: design.preview, source: 'design' });
+      await rememberMedia({
+        name: design.name,
+        url: design.preview,
+        filename: filenameFromMedia(design.preview),
+        source: 'design',
+      });
     }
   }
 }
@@ -106,4 +150,8 @@ module.exports = {
   resolveMediaUrls,
   syncHouseMedia,
   mediaInUse,
+  filenameFromMedia,
+  deleteStoredFile,
+  detachMediaUrl,
+  deleteUnusedMedia,
 };

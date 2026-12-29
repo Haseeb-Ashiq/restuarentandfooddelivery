@@ -50,7 +50,6 @@ export function MediaPage() {
   }
 
   async function onRemove(item: LibraryItem) {
-    if (item.source !== 'upload') return
     setBusy(true)
     setError(null)
     try {
@@ -100,11 +99,9 @@ export function MediaPage() {
             <strong>{preview.name}</strong>
             <span className={pill(preview.source === 'design' ? 'reserved' : 'available')}>{sourceLabel(preview.source, t)}</span>
             {preview.createdAt && <p className={muted}>{when(preview.createdAt)}</p>}
-            {preview.source === 'upload' && (
-              <button className={`${btnDanger} w-fit`} type="button" disabled={busy} onClick={() => void onRemove(preview)}>
-                {t('delete')}
-              </button>
-            )}
+            <button className={`${btnDanger} w-fit`} type="button" disabled={busy} onClick={() => void onRemove(preview)}>
+              {t('delete')}
+            </button>
           </div>
         </div>
       )}
@@ -125,11 +122,9 @@ export function MediaPage() {
                 <strong className="truncate">{item.name}</strong>
                 <span className={pill(item.source === 'design' ? 'reserved' : 'available')}>{sourceLabel(item.source, t)}</span>
               </div>
-              {item.source === 'upload' && (
-                <button className={`${btnDanger} w-fit`} type="button" disabled={busy} onClick={() => void onRemove(item)}>
-                  {t('delete')}
-                </button>
-              )}
+              <button className={`${btnDanger} w-fit`} type="button" disabled={busy} onClick={() => void onRemove(item)}>
+                {t('delete')}
+              </button>
             </article>
           ))}
         </div>

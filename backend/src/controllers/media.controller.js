@@ -1,11 +1,10 @@
-const fs = require('fs');
-const path = require('path');
 const mediaModels = require('../models/media.models');
 const userModels = require('../models/user.models');
 const {
   rememberUploadedFiles,
   syncHouseMedia,
-  mediaInUse,
+  deleteStoredFile,
+  detachMediaUrl,
 } = require('../services/media.service');
 
 async function houseMediaUser(req, res) {
@@ -46,13 +45,8 @@ const deleteMedia = async (req, res) => {
     if (!(await houseMediaUser(req, res))) return;
     const media = await mediaModels.findById(req.params.id).exec();
     if (!media) return res.status(404).json({ message: 'Media not found.' });
-    if (await mediaInUse(media.url)) {
-      return res.status(409).json({ message: 'That image is still used by a dish, category, or design.' });
-    }
-    if (media.filename) {
-      const filePath = path.join(__dirname, '../uploads', media.filename);
-      if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
-    }
+    await detachMediaUrl(media.url);
+    deleteStoredFile(media);
     await mediaModels.findByIdAndDelete(media._id).exec();
     return res.status(200).json({ data: { media } });
   } catch (error) {

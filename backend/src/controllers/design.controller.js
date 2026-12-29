@@ -1,6 +1,6 @@
 const designModels = require('../models/design.models');
 const userModels = require('../models/user.models');
-const { rememberUploadedFiles } = require('../services/media.service');
+const { rememberUploadedFiles, deleteUnusedMedia } = require('../services/media.service');
 
 async function houseDesigner(req, res) {
     const staff = await userModels.findById(req._user?._id).select('name role').exec();
@@ -80,6 +80,9 @@ const updateDesign = async (req, res) => {
             updates.preview = previewUrl(req.file);
         }
         const design = await designModels.findByIdAndUpdate(req.params.id, updates, { new: true }).exec();
+        if (updates.preview && existing.preview && existing.preview !== updates.preview) {
+            await deleteUnusedMedia([existing.preview]);
+        }
         return res.status(200).json({ data: { design } });
     } catch (error) {
         return res.status(500).json({ message: error.message });
@@ -91,6 +94,7 @@ const deleteDesign = async (req, res) => {
         if (!(await houseDesigner(req, res))) return;
         const design = await designModels.findByIdAndDelete(req.params.id).exec();
         if (!design) return res.status(404).json({ message: 'Design not found.' });
+        await deleteUnusedMedia(design.preview ? [design.preview] : []);
         return res.status(200).json({ data: { deleted: true } });
     } catch (error) {
         return res.status(500).json({ message: error.message });

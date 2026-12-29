@@ -1,5 +1,5 @@
 const catagoryModels = require("../models/catagory.models");
-const { publicUrl, readMediaUrls, rememberUploadedFiles, resolveMediaUrls } = require("../services/media.service");
+const { publicUrl, readMediaUrls, rememberUploadedFiles, resolveMediaUrls, deleteUnusedMedia } = require("../services/media.service");
 
 /**
  * @function isCatagoryExist to find already existed catagories
@@ -93,6 +93,9 @@ const updateCatagory = async (req, res) => {
             if (mediaUrl) updates.image = { name: req.body.mediaName || existing.image?.name || existing.name, url: mediaUrl };
         }
         const updatedCatagory = await catagoryModels.findByIdAndUpdate(id, updates, { new: true }).exec();
+        if (updates.image?.url && existing.image?.url && existing.image.url !== updates.image.url) {
+            await deleteUnusedMedia([existing.image.url]);
+        }
         return res.status(200).json({ data: { updatedCatagory } });
     } catch (error) {
         return res.status(error.status || 500).json({ message: error.message });
@@ -102,7 +105,8 @@ const updateCatagory = async (req, res) => {
 
 const deleteCatagory = async (req, res) => {
     try {
-        await catagoryModels.findByIdAndDelete(req.params.id).exec();
+        const catagory = await catagoryModels.findByIdAndDelete(req.params.id).exec();
+        await deleteUnusedMedia(catagory?.image?.url ? [catagory.image.url] : []);
         return res.status(201).json({ msg: 'catagory deleted.' })
     } catch (error) {
         return res.status(500).json(error.message)
