@@ -23,6 +23,12 @@ const orderSchema = new mongoose.Schema({
     notes: { type: String, trim: true },
   },
   paymentMethod: { type: String, enum: ['cod', 'jazzcash'] },
+  deliveryBoy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+  deliveryOfferedAt: { type: Date },
+  deliveryAcceptedAt: { type: Date },
+  deliveryOtpHash: { type: String },
+  deliveryOtpVerified: { type: Boolean, default: false },
+  deliveryOtpSentAt: { type: Date },
   items: [orderItemSchema],
   subtotal: { type: Number, required: true, default: 0 },
   status: { 

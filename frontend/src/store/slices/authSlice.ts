@@ -2,6 +2,7 @@ import { createAsyncThunk, createSlice } from '@reduxjs/toolkit'
 import { loginCustomer, loginStaff } from '../../api/auth'
 import { errorMessage } from '../../api/client'
 import { isStaffRole } from '../../lib/roles'
+import { isStaffSessionActive } from '../../lib/session'
 import { dictionaries } from '../../i18n/messages'
 import { readStoredLanguage } from '../../i18n/LanguageContext'
 import type { Customer, StaffUser } from '../../types'
@@ -24,6 +25,16 @@ function readStored<T>(key: string): T | null {
   }
 }
 
+function readStaffSession() {
+  const staff = readStored<StaffUser>(STAFF_KEY)
+  if (!staff) return null
+  if (!isStaffSessionActive(staff)) {
+    localStorage.removeItem(STAFF_KEY)
+    return null
+  }
+  return staff
+}
+
 interface AuthState {
   staff: StaffUser | null
   customer: Customer | null
@@ -32,7 +43,7 @@ interface AuthState {
 }
 
 const initialState: AuthState = {
-  staff: readStored<StaffUser>(STAFF_KEY),
+  staff: readStaffSession(),
   customer: readStored<Customer>(CUSTOMER_KEY),
   status: 'idle',
   error: null,
@@ -45,6 +56,9 @@ export const signInStaff = createAsyncThunk(
       const user = await loginStaff(input.email, input.password)
       if (!isStaffRole(user.role)) {
         return rejectWithValue(translateAuth('notStaffRole'))
+      }
+      if (!user.token) {
+        return rejectWithValue(translateAuth('loginFailed'))
       }
       return user
     } catch (error) {

@@ -1,4 +1,4 @@
-export type StaffRole = 'admin' | 'manager' | 'waiter' | 'cashier' | 'customer'
+export type StaffRole = 'admin' | 'manager' | 'waiter' | 'cashier' | 'deliveryboy' | 'customer'
 
 export type OrderType = 'dine-in' | 'takeaway' | 'delivery'
 
@@ -139,6 +139,11 @@ export interface Order {
   guestPhone?: string
   deliveryAddress?: DeliveryAddress
   paymentMethod?: PaymentMethod
+  deliveryBoy?: string | { _id?: string; name?: string; phone?: string; role?: string }
+  deliveryOfferedAt?: string
+  deliveryAcceptedAt?: string
+  deliveryOtpVerified?: boolean
+  deliveryOtpSentAt?: string
   items: OrderLine[]
   subtotal: number
   status: OrderStatus

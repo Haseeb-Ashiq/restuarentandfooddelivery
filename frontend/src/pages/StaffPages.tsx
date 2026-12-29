@@ -9,16 +9,17 @@ import { AdminSalesPanel } from '../components/SalesCharts'
 import { BusyOverlay, ButtonBusy, PageSpinner, Spinner } from '../components/Spinner'
 import { money, refName, when } from '../lib/format'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
-import { clearAuthError, signInStaff } from '../store/slices/authSlice'
+import { clearAuthError, logoutStaff, signInStaff } from '../store/slices/authSlice'
 import {
   createTable,
   loadCatalog,
   removeTable,
   saveTable,
 } from '../store/slices/catalogSlice'
-import { confirmOrderStatus, loadOrders } from '../store/slices/ordersSlice'
-import { canAccess, isStaffRole } from '../lib/roles'
-import { normalizeStatus, statusesFor } from '../lib/orderFlow'
+import { claimDelivery, confirmOrderStatus, loadOrders } from '../store/slices/ordersSlice'
+import { canAccess } from '../lib/roles'
+import { isStaffSessionActive } from '../lib/session'
+import { canDeliveryBoySee, isAssignedRider, isDeliveryOffer, normalizeStatus, riderHasActiveRun, riderStatusOptions, statusesFor } from '../lib/orderFlow'
 import { orderTypeLabel, roleCopyKey, roleLabelKey, statusLabel, useI18n } from '../i18n/LanguageContext'
 import type { DiningTable, OrderStatus, TableStatus } from '../types'
 import {
@@ -51,8 +52,12 @@ export function StaffLoginPage() {
   const [password, setPassword] = useState('')
 
   useEffect(() => {
-    if (staff?.token && isStaffRole(staff.role)) navigate('/staff')
-  }, [staff, navigate])
+    if (staff && !isStaffSessionActive(staff)) {
+      dispatch(logoutStaff())
+      return
+    }
+    if (isStaffSessionActive(staff)) navigate('/staff')
+  }, [staff, navigate, dispatch])
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault()
@@ -98,6 +103,8 @@ export function DashboardPage() {
 
   const open = tables.filter((table) => table.status === 'available').length
   const role = staff?.role
+  const riderBusy = role === 'deliveryboy' && riderHasActiveRun(orders, staff?._id)
+  const visibleOrders = role === 'deliveryboy' ? orders.filter((order) => canDeliveryBoySee(order, staff?._id, riderBusy)) : orders
 
   return (
     <div className={stack}>
@@ -121,7 +128,7 @@ export function DashboardPage() {
         {canAccess(role, 'tables') && (
           <div className={panel}><span className={muted}>{t('openTables')}</span><b className="block font-serif text-4xl font-medium">{open}</b></div>
         )}
-        <div className={panel}><span className={muted}>{t('recentTickets')}</span><b className="block font-serif text-4xl font-medium">{orders.length}</b></div>
+        <div className={panel}><span className={muted}>{t('recentTickets')}</span><b className="block font-serif text-4xl font-medium">{visibleOrders.length}</b></div>
       </div>
       <div className="flex flex-wrap gap-3">
         {canAccess(role, 'ticket') && <Link className={btn} to="/staff/ticket">{t('newTicket')}</Link>}
@@ -135,7 +142,7 @@ export function DashboardPage() {
         <h3 className="font-serif text-2xl">{t('latestOrders')}</h3>
         {orderStatus === 'loading' && orders.length === 0 ? (
           <PageSpinner label={t('loadingTickets')} />
-        ) : orders.length === 0 ? (
+        ) : visibleOrders.length === 0 ? (
           <p className={empty}>{t('noTickets')}</p>
         ) : (
           <table className={sheet}>
@@ -143,7 +150,7 @@ export function DashboardPage() {
               <tr><th>{t('when')}</th><th>{t('type')}</th><th>{t('items')}</th><th>{t('total')}</th><th>{t('status')}</th></tr>
             </thead>
             <tbody>
-              {orders.map((order) => (
+              {visibleOrders.map((order) => (
                 <tr key={order._id}>
                   <td>{when(order.createdAt)}</td>
                   <td>{orderTypeLabel(t, order.orderType)}</td>
@@ -273,12 +280,19 @@ export function StaffOrdersPage() {
   const { t } = useI18n()
   const dispatch = useAppDispatch()
   const { orders, pagination, status, busyId, error } = useAppSelector((state) => state.orders)
+  const staff = useAppSelector((state) => state.auth.staff)
   const page = pagination?.currentPage ?? 1
   const [query, setQuery] = useState('')
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
   const [dateFilter, setDateFilter] = useState('')
-  const visible = orders.filter((order) => orderMatches(order, search, statusFilter, dateFilter))
+  const rider = staff?.role === 'deliveryboy'
+  const riderBusy = rider && riderHasActiveRun(orders, staff?._id)
+  const visible = orders.filter(
+    (order) =>
+      (staff?.role !== 'deliveryboy' || canDeliveryBoySee(order, staff?._id, riderBusy)) &&
+      orderMatches(order, search, statusFilter, dateFilter),
+  )
 
   useEffect(() => {
     const timer = window.setTimeout(() => setSearch(query.trim()), 300)
@@ -313,7 +327,7 @@ export function StaffOrdersPage() {
         <div>
           <p className={kicker}>{t('pass')}</p>
           <h2 className={title}>{t('orders')}</h2>
-          <p className={muted}>{t('statusConfirm')}</p>
+          <p className={muted}>{rider ? (riderBusy ? t('riderBusyLead') : t('deliveryOfferLead')) : t('statusConfirm')}</p>
         </div>
         <div className="flex items-center gap-3">
           <button className={`${btnGhost} ${btnSmall}`} disabled={page <= 1} onClick={() => loadPage(page - 1)}>{t('prev')}</button>
@@ -391,21 +405,50 @@ export function StaffOrdersPage() {
                 <td>
                   <div className="flex items-center gap-2">
                     <span className={pill(normalizeStatus(order))}>{statusLabel(t, normalizeStatus(order))}</span>
-                    <select
-                      className="rounded-xl border border-line bg-white px-2 py-1.5 text-sm"
-                      value={normalizeStatus(order)}
-                      disabled={busyId === order._id}
-                      onChange={(event) =>
-                        dispatch(confirmOrderStatus({ id: order._id, status: event.target.value as OrderStatus }))
-                      }
-                    >
-                      {statusesFor(order.orderType).map((item) => (
-                        <option key={item} value={item}>
-                          {statusLabel(t, item)}
-                        </option>
-                      ))}
-                    </select>
-                    {busyId === order._id && <Spinner size="sm" />}
+                    {rider ? (
+                      isDeliveryOffer(order) ? (
+                        <button
+                          className={`${btn} ${btnSmall}`}
+                          disabled={busyId === order._id}
+                          onClick={() => dispatch(claimDelivery(order._id))}
+                        >
+                          {busyId === order._id ? t('acceptingDelivery') : t('acceptDelivery')}
+                        </button>
+                      ) : isAssignedRider(order, staff?._id) ? (
+                        <select
+                          className="rounded-xl border border-line bg-white px-2 py-1.5 text-sm"
+                          value={normalizeStatus(order)}
+                          disabled={busyId === order._id}
+                          onChange={(event) =>
+                            dispatch(confirmOrderStatus({ id: order._id, status: event.target.value as OrderStatus }))
+                          }
+                        >
+                          {riderStatusOptions(order).map((item) => (
+                            <option key={item} value={item}>
+                              {statusLabel(t, item)}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <span className={muted}>{t('deliveryYours')}</span>
+                      )
+                    ) : (
+                      <select
+                        className="rounded-xl border border-line bg-white px-2 py-1.5 text-sm"
+                        value={normalizeStatus(order)}
+                        disabled={busyId === order._id}
+                        onChange={(event) =>
+                          dispatch(confirmOrderStatus({ id: order._id, status: event.target.value as OrderStatus }))
+                        }
+                      >
+                        {statusesFor(order.orderType).map((item) => (
+                          <option key={item} value={item}>
+                            {statusLabel(t, item)}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                    {busyId === order._id && !rider && <Spinner size="sm" />}
                   </div>
                 </td>
                 <td>

@@ -10,7 +10,7 @@ import { roleLabelKey, useI18n } from '../i18n/LanguageContext'
 import type { StaffRole, StaffUser } from '../types'
 import { alert, btn, btnGhost, btnSmall, empty, grid, kicker, muted, panel, pill, sheet, stack, title } from '../ui'
 
-const roles: StaffRole[] = ['admin', 'manager', 'waiter', 'cashier']
+const roles: StaffRole[] = ['admin', 'manager', 'waiter', 'cashier', 'deliveryboy']
 const VIEW_KEY = 'rf_team_view'
 
 type ViewMode = 'list' | 'cards'

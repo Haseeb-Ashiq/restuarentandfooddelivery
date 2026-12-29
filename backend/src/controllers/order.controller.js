@@ -3,6 +3,7 @@ const orderModels = require("../models/order.models");
 const userModels = require("../models/user.models");
 const redisClient = require("../utils/redis");
 const { runOrderJob } = require("../queues/order.queue");
+const { serializeOrder, canDeliveryBoySee, riderHasActiveRun } = require("../services/order.service");
 
 const ORDER_STATUSES = ['pending', 'preparing', 'ready', 'served', 'dispatch', 'delivered', 'completed', 'cancelled'];
 const ORDER_TYPES = ['dine-in', 'takeaway', 'delivery'];
@@ -29,6 +30,9 @@ const getOrders = async (req, res) => {
         const date = typeof req.query.date === 'string' ? req.query.date.trim() : '';
         const customer = typeof req.query.customer === 'string' ? req.query.customer.trim() : '';
         const tzOffset = Number.parseInt(req.query.tzOffset, 10);
+        const staff = req._user?._id
+            ? await userModels.findById(req._user._id).select('role').exec()
+            : null;
         const match = {};
 
         if (ORDER_STATUSES.includes(status)) {
@@ -55,10 +59,31 @@ const getOrders = async (req, res) => {
             match.createdAt = { $gte: start, $lt: end };
         }
 
-        let cachekey = `orders:page:${page}:limit:${limit}:status:${status || 'all'}:q:${q}:date:${date}:customer:${customer}:tz:${Number.isFinite(tzOffset) ? tzOffset : ''}:pop:1`;
+        const riderBusy = staff?.role === 'deliveryboy' ? await riderHasActiveRun(staff._id) : false;
+        if (staff?.role === 'deliveryboy') {
+            match.orderType = 'delivery';
+            match.$and = [
+                ...(match.$and || []),
+                riderBusy
+                    ? { deliveryBoy: staff._id }
+                    : {
+                        $or: [
+                            { deliveryBoy: staff._id },
+                            {
+                                status: { $in: ['ready', 'dispatch'] },
+                                $or: [{ deliveryBoy: null }, { deliveryBoy: { $exists: false } }],
+                            },
+                        ],
+                    },
+            ];
+        }
+
+        let cachekey = `orders:page:${page}:limit:${limit}:status:${status || 'all'}:q:${q}:date:${date}:customer:${customer}:tz:${Number.isFinite(tzOffset) ? tzOffset : ''}:rider:${staff?.role === 'deliveryboy' ? String(staff._id) : 'all'}:busy:${riderBusy ? 1 : 0}:pop:3`;
         let cachedData = await redisClient.get(cachekey);
         if (cachedData) {
-            return res.status(201).json(JSON.parse(cachedData))
+            const parsed = JSON.parse(cachedData);
+            parsed.data.orders = (parsed.data.orders || []).map((order) => serializeOrder(order));
+            return res.status(201).json(parsed)
         }
         const pipeline = [];
         if (Object.keys(match).length > 0) pipeline.push({ $match: match });
@@ -78,10 +103,11 @@ const getOrders = async (req, res) => {
         const result = await orderModels.aggregate(pipeline);
         const totalOrders = result[0].totalCount[0]?.count || 0;
         const totalPages = Math.ceil(totalOrders / limit);
-        const orders = await orderModels.populate(result[0].orders, [
+        const orders = (await orderModels.populate(result[0].orders, [
             { path: 'customer', select: 'name email phone' },
             { path: 'table', select: 'tableNumber capacity status' },
-        ]);
+            { path: 'deliveryBoy', select: 'name phone role' },
+        ])).map((order) => serializeOrder(order));
 
         const responseData = {
             data: {
@@ -104,10 +130,42 @@ const getOrders = async (req, res) => {
 
 const updateOrderStatus = async (req, res) => {
     try {
+        const staff = await userModels.findById(req._user?._id).select('role').exec();
         const result = await runOrderJob('status', {
             id: req.params.id,
             status: req.body.status,
             cancelReason: req.body.cancelReason,
+            actorId: staff?._id,
+            actorRole: staff?.role,
+        });
+        return res.status(200).json({ data: { order: result.order } });
+    } catch (error) {
+        return res.status(error.status || 500).json({ message: error.message });
+    }
+}
+
+const acceptDelivery = async (req, res) => {
+    try {
+        const staff = await userModels.findById(req._user?._id).select('role').exec();
+        const result = await runOrderJob('accept', {
+            id: req.params.id,
+            actorId: staff?._id,
+            actorRole: staff?.role,
+        });
+        return res.status(200).json({ data: { order: result.order } });
+    } catch (error) {
+        return res.status(error.status || 500).json({ message: error.message });
+    }
+}
+
+const verifyDeliveryOtp = async (req, res) => {
+    try {
+        const staff = await userModels.findById(req._user?._id).select('role').exec();
+        const result = await runOrderJob('verify-otp', {
+            id: req.params.id,
+            otp: req.body.otp,
+            actorId: staff?._id,
+            actorRole: staff?.role,
         });
         return res.status(200).json({ data: { order: result.order } });
     } catch (error) {
@@ -121,10 +179,20 @@ const getOrder = async (req, res) => {
             .populate([
                 { path: 'customer', select: 'name email phone' },
                 { path: 'table', select: 'tableNumber capacity status' },
+                { path: 'deliveryBoy', select: 'name phone role' },
             ])
             .exec()
         if (!order) return res.status(404).json({ message: 'Order not found.' })
-        return res.status(200).json({ data: { order } })
+        const staff = req._user?._id
+            ? await userModels.findById(req._user._id).select('role').exec()
+            : null;
+        if (staff?.role === 'deliveryboy') {
+            const busy = await riderHasActiveRun(staff._id, order._id);
+            if (!canDeliveryBoySee(order, staff._id, busy)) {
+                return res.status(404).json({ message: 'Order not found.' })
+            }
+        }
+        return res.status(200).json({ data: { order: serializeOrder(order) } })
     } catch (error) {
         return res.status(500).json(error.message)
     }
@@ -477,4 +545,4 @@ const getSalesReport = async (req, res) => {
 }
 
 
-module.exports = { addOrder, getOrders, getOrder, deleteOrder, updateOrderStatus, getSalesStats, getSalesReport }
+module.exports = { addOrder, getOrders, getOrder, deleteOrder, updateOrderStatus, acceptDelivery, verifyDeliveryOtp, getSalesStats, getSalesReport }

@@ -2,10 +2,11 @@ import { useEffect } from 'react'
 import { socket } from '../lib/socket'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { applyLiveTable, loadCatalog, removeLiveTable } from '../store/slices/catalogSlice'
-import { applyLiveOrder } from '../store/slices/ordersSlice'
+import { applyLiveOrder, rememberLiveOrder, removeLiveOrder } from '../store/slices/ordersSlice'
 import { pushGuestOrderNote } from '../lib/guestNotes'
 import { playMessageTone, unlockMessageTone } from '../lib/messageTone'
 import { canAccess } from '../lib/roles'
+import { canDeliveryBoySee, riderHasActiveRun } from '../lib/orderFlow'
 import type { DiningTable, GuestMessage, Order } from '../types'
 
 export function OrderLive() {
@@ -13,10 +14,19 @@ export function OrderLive() {
   const staff = useAppSelector((state) => state.auth.staff)
   const customer = useAppSelector((state) => state.auth.customer)
   const lastPlaced = useAppSelector((state) => state.orders.lastPlaced)
+  const orders = useAppSelector((state) => state.orders.orders)
 
   useEffect(() => {
     const onOrder = (order: Order) => {
-      if (order?._id) dispatch(applyLiveOrder(order))
+      if (order?._id) {
+        dispatch(rememberLiveOrder(order))
+        const busy = staff?.role === 'deliveryboy' && riderHasActiveRun(orders, staff._id, order._id)
+        if (staff?.role === 'deliveryboy' && !canDeliveryBoySee(order, staff._id, busy)) {
+          dispatch(removeLiveOrder(order._id))
+        } else {
+          dispatch(applyLiveOrder(order))
+        }
+      }
       if (customer?._id && order?._id) pushGuestOrderNote(customer._id, order)
       void dispatch(loadCatalog())
     }
@@ -39,12 +49,15 @@ export function OrderLive() {
 
     socket.on('order:created', onOrder)
     socket.on('order:status', onOrder)
+    socket.on('delivery:offered', onOrder)
+    socket.on('delivery:accepted', onOrder)
     socket.on('table:updated', onTable)
     socket.on('table:deleted', onTableDeleted)
     socket.on('message:created', onMessage)
 
     const join = () => {
       if (staff?.token) socket.emit('join:staff')
+      if (staff?.token && staff.role === 'deliveryboy') socket.emit('join:delivery')
       if (staff?.token && canAccess(staff.role, 'messages')) socket.emit('join:house')
       if (customer?._id) socket.emit('join:customer', customer._id)
       if (lastPlaced?._id) socket.emit('join:order', lastPlaced._id)
@@ -60,6 +73,8 @@ export function OrderLive() {
     return () => {
       socket.off('order:created', onOrder)
       socket.off('order:status', onOrder)
+      socket.off('delivery:offered', onOrder)
+      socket.off('delivery:accepted', onOrder)
       socket.off('table:updated', onTable)
       socket.off('table:deleted', onTableDeleted)
       socket.off('message:created', onMessage)
@@ -67,7 +82,7 @@ export function OrderLive() {
       window.removeEventListener('pointerdown', unlock)
       window.removeEventListener('keydown', unlock)
     }
-  }, [dispatch, staff?.token, staff?.role, customer?._id, lastPlaced?._id])
+  }, [dispatch, staff?.token, staff?.role, staff?._id, customer?._id, lastPlaced?._id, orders])
 
   return null
 }

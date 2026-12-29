@@ -33,23 +33,26 @@ const register = async (req, res) => {
 
 const login = async (req, res) => {
     try {
-        const { email, password } = req.body;
-        let isPasswordMatched;
+        const email = typeof req.body.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+        const password = typeof req.body.password === 'string' ? req.body.password : '';
         const user = await isUserExist({ email });
-        if (!user) throw new Error('Email not valid.')
-        isPasswordMatched = await bcrypt.compare(password, user.password)
-        if (!isPasswordMatched) throw new Error('Password not correct.')
+        if (!user) return res.status(401).json('Email not valid.')
+        const isPasswordMatched = await bcrypt.compare(password, user.password)
+        if (!isPasswordMatched) return res.status(401).json('Password not correct.')
         const token = await JwtSign({ _id: user._id, email: user.email }, { expiresIn: '1h' })
+        if (!token) return res.status(500).json('Could not create a staff session.')
         res.cookie('user-token', token, {
             httpOnly: true,
-            maxAge: 60 * 60,
-            secure: false
+            maxAge: 60 * 60 * 1000,
+            secure: false,
+            sameSite: 'lax'
         })
         user.token = token;
         await user.save()
-        return res.status(200).json({ data: { user, auth: true } })
-
-
+        const safeUser = user.toObject()
+        delete safeUser.password
+        safeUser.token = token
+        return res.status(200).json({ data: { user: safeUser, auth: true } })
     } catch (error) {
         return res.status(500).json(error.message)
     }

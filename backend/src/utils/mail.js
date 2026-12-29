@@ -1,6 +1,7 @@
 const path = require('path');
 const { BrevoClient } = require('@getbrevo/brevo');
 const { welcomeEmailHtml, welcomeEmailText } = require('../templates/welcomeEmail');
+const { deliveryOtpEmailHtml, deliveryOtpEmailText } = require('../templates/deliveryOtpEmail');
 
 require('dotenv').config({ path: path.join(__dirname, '../../.env') });
 
@@ -53,4 +54,43 @@ async function sendWelcomeEmail(customer) {
   return { sent: true, via: 'brevo-sdk', messageId: result?.messageId || null };
 }
 
-module.exports = { sendWelcomeEmail, mailConfigured };
+async function sendDeliveryOtpEmail(payload) {
+  if (!payload?.email) {
+    throw new Error('Delivery code email needs a customer email.');
+  }
+  if (!payload?.otp) {
+    throw new Error('Delivery code email needs a code.');
+  }
+  if (!mailConfigured()) {
+    throw new Error('BREVO_API_KEY is not configured.');
+  }
+
+  const frontendUrl = process.env.FRONTEND_URL || 'http://127.0.0.1:5173';
+  const orderUrl = payload.orderId ? `${frontendUrl}/guest/orders/${payload.orderId}` : `${frontendUrl}/guest/orders`;
+  const logoUrl = `${frontendUrl}/logo-mark.png`;
+  const brevo = createBrevoClient();
+  const sender = await resolveSender(brevo);
+
+  const result = await brevo.transactionalEmails.sendTransacEmail({
+    sender,
+    to: [{ email: payload.email, name: payload.name || 'Guest' }],
+    subject: `Delivery code · ${payload.orderNumber || 'Rue & Ember'}`,
+    htmlContent: deliveryOtpEmailHtml({
+      name: payload.name,
+      orderNumber: payload.orderNumber,
+      otp: payload.otp,
+      orderUrl,
+      logoUrl,
+    }),
+    textContent: deliveryOtpEmailText({
+      name: payload.name,
+      orderNumber: payload.orderNumber,
+      otp: payload.otp,
+      orderUrl,
+    }),
+  });
+
+  return { sent: true, via: 'brevo-sdk', messageId: result?.messageId || null };
+}
+
+module.exports = { sendWelcomeEmail, sendDeliveryOtpEmail, mailConfigured };

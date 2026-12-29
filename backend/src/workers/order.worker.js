@@ -1,7 +1,7 @@
 const { Worker } = require('bullmq');
 const { ORDER_QUEUE_NAME } = require('../queues/order.queue');
 const { orderQueueConnection } = require('../queues/connection');
-const { createOrder, updateOrderStatus, deleteOrder } = require('../services/order.service');
+const { createOrder, updateOrderStatus, acceptDelivery, verifyDeliveryOtp, deleteOrder } = require('../services/order.service');
 
 let orderWorker;
 
@@ -22,6 +22,14 @@ function startOrderWorker() {
         }
         if (job.name === 'status') {
           const order = await updateOrderStatus(job.data);
+          return { ok: true, order };
+        }
+        if (job.name === 'accept') {
+          const order = await acceptDelivery(job.data);
+          return { ok: true, order };
+        }
+        if (job.name === 'verify-otp') {
+          const order = await verifyDeliveryOtp(job.data);
           return { ok: true, order };
         }
         if (job.name === 'delete') {

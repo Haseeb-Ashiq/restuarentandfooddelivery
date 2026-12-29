@@ -84,12 +84,14 @@ export function roleLabelKey(role?: string): MessageKey {
   if (role === 'manager') return 'roleManager'
   if (role === 'waiter') return 'roleWaiter'
   if (role === 'cashier') return 'roleCashier'
+  if (role === 'deliveryboy') return 'roleDeliveryboy'
   return 'roleStaff'
 }
 
 export function roleCopyKey(role?: string): MessageKey {
   if (role === 'waiter') return 'roleWaiterCopy'
   if (role === 'cashier') return 'roleCashierCopy'
+  if (role === 'deliveryboy') return 'roleDeliveryboyCopy'
   if (role === 'manager') return 'roleManagerCopy'
   return 'roleAdminCopy'
 }

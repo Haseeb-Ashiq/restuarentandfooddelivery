@@ -43,6 +43,22 @@ const apiErrorKeys: Record<string, MessageKey> = {
   'Sign in with a registered guest profile to place an online order.': 'signInToPlaceOnline',
   'Delivery orders need a name, phone, street address, and city.': 'deliveryNeedsAddress',
   'Choose cash on delivery or JazzCash / Mastercard.': 'deliveryNeedsPayment',
+  'Only a delivery boy can accept this order.': 'couldNotAcceptDelivery',
+  'Another rider already accepted this delivery.': 'couldNotAcceptDelivery',
+  'This delivery is not ready to accept yet.': 'couldNotAcceptDelivery',
+  'Finish your current delivery before accepting another.': 'couldNotAcceptDelivery',
+  'Accept this delivery before updating it.': 'couldNotUpdateOrder',
+  'Delivery boys can only mark an order delivered or completed.': 'couldNotUpdateOrder',
+  'Mark this delivery delivered after it is ready or dispatched.': 'couldNotUpdateOrder',
+  'Mark this delivery delivered before completing it.': 'couldNotUpdateOrder',
+  'Enter the guest delivery code before completing this order.': 'couldNotVerifyOtp',
+  'Only the assigned delivery boy can enter the delivery code.': 'couldNotVerifyOtp',
+  'Mark this delivery delivered before entering the guest code.': 'couldNotVerifyOtp',
+  'No delivery code is waiting for this order.': 'couldNotVerifyOtp',
+  'Enter the 6-digit delivery code from the guest.': 'couldNotVerifyOtp',
+  'That delivery code does not match.': 'couldNotVerifyOtp',
+  'This guest has no email for the delivery code.': 'couldNotUpdateOrder',
+  'Delivery orders use pending, preparing, ready, dispatch, delivered, completed, or cancelled.': 'invalidOrderStatus',
 }
 
 function translateApiText(text: string) {
@@ -73,15 +89,56 @@ function usesCustomerAuth(url = '') {
   )
 }
 
+function isLoginRequest(url = '') {
+  return url.includes('/api/v1/user/user-login') || url.includes('/api/v1/customer/customer-login')
+}
+
+function isStaffAuthFailure(error: unknown) {
+  if (!axios.isAxiosError(error) || !error.response) return false
+  const data = error.response.data
+  const message =
+    typeof data === 'string'
+      ? data
+      : data && typeof data === 'object' && 'message' in data
+        ? String((data as { message: unknown }).message)
+        : ''
+  return (
+    error.response.status === 401 ||
+    message === 'Token has expired. Please log in again.' ||
+    message === 'Token has expired' ||
+    message === 'Invalid authentication token.' ||
+    message === 'Internal server error during authentication.'
+  )
+}
+
+async function clearExpiredStaffSession() {
+  localStorage.removeItem(STAFF_KEY)
+  const { store } = await import('../store')
+  const { logoutStaff } = await import('../store/slices/authSlice')
+  store.dispatch(logoutStaff())
+}
+
 export const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || 'http://localhost:5000',
 })
 
 api.interceptors.request.use((config) => {
+  if (isLoginRequest(config.url)) return config
   const token = usesCustomerAuth(config.url) ? readToken(CUSTOMER_KEY) : readToken(STAFF_KEY)
   if (token) config.headers.Authorization = `Bearer ${token}`
   return config
 })
+
+api.interceptors.response.use(
+  (response) => response,
+  async (error) => {
+    const url = axios.isAxiosError(error) ? error.config?.url : ''
+    if (!isLoginRequest(url) && !usesCustomerAuth(url) && isStaffAuthFailure(error)) {
+      await clearExpiredStaffSession()
+    }
+    return Promise.reject(error)
+  },
+)
 
 export function errorMessage(error: unknown) {
   if (axios.isAxiosError(error)) {

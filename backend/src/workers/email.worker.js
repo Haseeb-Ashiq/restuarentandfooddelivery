@@ -1,7 +1,7 @@
 const { Worker } = require('bullmq');
 const { EMAIL_QUEUE_NAME } = require('../queues/email.queue');
 const { orderQueueConnection } = require('../queues/connection');
-const { sendWelcomeEmail } = require('../utils/mail');
+const { sendWelcomeEmail, sendDeliveryOtpEmail } = require('../utils/mail');
 
 let emailWorker;
 
@@ -11,6 +11,13 @@ function startEmailWorker() {
   emailWorker = new Worker(
     EMAIL_QUEUE_NAME,
     async (job) => {
+      if (job.name === 'delivery-otp') {
+        const result = await sendDeliveryOtpEmail(job.data);
+        if (!result?.sent) {
+          throw new Error('Delivery code email was not sent.');
+        }
+        return result;
+      }
       const result = await sendWelcomeEmail(job.data);
       if (!result?.sent) {
         throw new Error('Welcome email was not sent.');
@@ -21,11 +28,11 @@ function startEmailWorker() {
   );
 
   emailWorker.on('failed', (job, error) => {
-    console.error('Welcome email job failed and removed:', job?.id, error.message);
+    console.error('Email job failed and removed:', job?.name, job?.id, error.message);
   });
 
   emailWorker.on('completed', (job, result) => {
-    console.log('Welcome email sent:', job?.id, result?.via || 'unknown', result?.messageId || '');
+    console.log('Email sent:', job?.name, job?.id, result?.via || 'unknown', result?.messageId || '');
   });
 
   emailWorker.on('ready', () => {

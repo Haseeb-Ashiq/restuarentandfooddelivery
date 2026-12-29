@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { canAccess, isStaffRole } from '../lib/roles'
+import { canAccess } from '../lib/roles'
+import { isStaffSessionActive } from '../lib/session'
 import type { StaffArea } from '../lib/roles'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { mediaUrl } from '../lib/format'
@@ -546,7 +547,12 @@ export function RequireGuest({ children }: { children: ReactNode }) {
 
 export function RequireStaff({ children }: { children: ReactNode }) {
   const staff = useAppSelector((state) => state.auth.staff)
-  if (!staff?.token || !isStaffRole(staff.role)) return <Navigate to="/staff/login" replace />
+  const dispatch = useAppDispatch()
+  const active = isStaffSessionActive(staff)
+  useEffect(() => {
+    if (staff && !active) dispatch(logoutStaff())
+  }, [staff, active, dispatch])
+  if (!active) return <Navigate to="/staff/login" replace />
   return children
 }
 

@@ -111,6 +111,9 @@ export function OrderDetailsPage() {
                 {paymentLabel(t, order.paymentMethod)}
               </p>
             )}
+            {order.orderType === 'delivery' && order.status === 'delivered' && (
+              <p className={muted}>{t('guestCheckEmailOtp')}</p>
+            )}
             {order.cancelReason && <p className={alert}>{order.cancelReason}</p>}
           </article>
           {isActiveOrder(order) && (

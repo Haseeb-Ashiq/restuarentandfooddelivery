@@ -39,6 +39,10 @@ function initSocket(httpServer) {
       socket.join('staff');
     });
 
+    socket.on('join:delivery', () => {
+      socket.join('delivery');
+    });
+
     socket.on('join:house', () => {
       socket.join('house');
     });
@@ -72,13 +76,15 @@ function initSocket(httpServer) {
 
 function emitOrderEvent(event, order) {
   if (!io || !order) return;
-  const payload = typeof order.toObject === 'function' ? order.toObject() : order;
+  const payload = typeof order.toObject === 'function' ? order.toObject() : { ...order };
+  delete payload.deliveryOtpHash;
   io.emit(event, payload);
 
   const customerId = payload.customer?._id || payload.customer;
   if (customerId) io.to(`customer:${customerId}`).emit(event, payload);
   if (payload._id) io.to(`order:${payload._id}`).emit(event, payload);
   io.to('staff').emit(event, payload);
+  io.to('delivery').emit(event, payload);
 }
 
 function emitTableEvent(table) {

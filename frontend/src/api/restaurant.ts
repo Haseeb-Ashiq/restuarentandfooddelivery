@@ -151,6 +151,16 @@ export async function updateOrderStatus(id: string, status: Order['status'], can
   return data.data.order as Order
 }
 
+export async function acceptDelivery(id: string) {
+  const { data } = await api.patch(`/api/v1/order/accept-delivery/${id}`)
+  return data.data.order as Order
+}
+
+export async function verifyDeliveryOtp(id: string, otp: string) {
+  const { data } = await api.patch(`/api/v1/order/verify-delivery-otp/${id}`, { otp })
+  return data.data.order as Order
+}
+
 export async function placeOrder(input: {
   items: {
     menuItem: string

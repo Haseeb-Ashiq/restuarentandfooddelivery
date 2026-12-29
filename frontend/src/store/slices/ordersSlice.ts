@@ -1,12 +1,12 @@
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit'
 import type { PayloadAction } from '@reduxjs/toolkit'
-import { fetchOrders, placeOrder, updateOrderStatus } from '../../api/restaurant'
+import { acceptDelivery, fetchOrders, placeOrder, updateOrderStatus, verifyDeliveryOtp } from '../../api/restaurant'
 import { errorMessage } from '../../api/client'
 import { dictionaries } from '../../i18n/messages'
 import { readStoredLanguage } from '../../i18n/LanguageContext'
 import type { Order, OrderStatus, OrderType, Pagination, PaymentMethod } from '../../types'
 
-function translateOrder(key: 'couldNotLoadOrders' | 'couldNotPlaceOrder' | 'couldNotUpdateOrder') {
+function translateOrder(key: 'couldNotLoadOrders' | 'couldNotPlaceOrder' | 'couldNotUpdateOrder' | 'couldNotAcceptDelivery' | 'couldNotVerifyOtp') {
   return dictionaries[readStoredLanguage()][key]
 }
 
@@ -18,6 +18,7 @@ interface OrdersState {
   busyId: string | null
   error: string | null
   lastPlaced: Order | null
+  lastLiveOrder: Order | null
 }
 
 const initialState: OrdersState = {
@@ -28,6 +29,7 @@ const initialState: OrdersState = {
   busyId: null,
   error: null,
   lastPlaced: null,
+  lastLiveOrder: null,
 }
 
 export const loadOrders = createAsyncThunk(
@@ -49,11 +51,42 @@ export const loadOrders = createAsyncThunk(
   },
 )
 
+function upsertOrder(state: OrdersState, incoming: Order) {
+  const index = state.orders.findIndex((order) => order._id === incoming._id)
+  if (index >= 0) state.orders[index] = { ...state.orders[index], ...incoming }
+  else state.orders = [incoming, ...state.orders]
+  if (state.lastPlaced?._id === incoming._id) {
+    state.lastPlaced = { ...state.lastPlaced, ...incoming }
+  }
+}
+
 export const confirmOrderStatus = createAsyncThunk(
   'orders/status',
   async (input: { id: string; status: OrderStatus; cancelReason?: string }, { rejectWithValue }) => {
     try {
       return await updateOrderStatus(input.id, input.status, input.cancelReason)
+    } catch (error) {
+      return rejectWithValue(errorMessage(error))
+    }
+  },
+)
+
+export const claimDelivery = createAsyncThunk(
+  'orders/accept',
+  async (id: string, { rejectWithValue }) => {
+    try {
+      return await acceptDelivery(id)
+    } catch (error) {
+      return rejectWithValue(errorMessage(error))
+    }
+  },
+)
+
+export const confirmDeliveryOtp = createAsyncThunk(
+  'orders/verify-otp',
+  async (input: { id: string; otp: string }, { rejectWithValue }) => {
+    try {
+      return await verifyDeliveryOtp(input.id, input.otp)
     } catch (error) {
       return rejectWithValue(errorMessage(error))
     }
@@ -96,8 +129,12 @@ const ordersSlice = createSlice({
     clearOrderError(state) {
       state.error = null
     },
+    rememberLiveOrder(state, action: PayloadAction<Order>) {
+      state.lastLiveOrder = action.payload
+    },
     applyLiveOrder(state, action: PayloadAction<Order>) {
       const incoming = action.payload
+      state.lastLiveOrder = incoming
       const index = state.orders.findIndex((order) => order._id === incoming._id)
       if (index >= 0) state.orders[index] = { ...state.orders[index], ...incoming }
       else state.orders = [incoming, ...state.orders]
@@ -154,8 +191,32 @@ const ordersSlice = createSlice({
         state.busyId = null
         state.error = String(action.payload ?? translateOrder('couldNotUpdateOrder'))
       })
+      .addCase(claimDelivery.pending, (state, action) => {
+        state.busyId = action.meta.arg
+        state.error = null
+      })
+      .addCase(claimDelivery.fulfilled, (state, action) => {
+        state.busyId = null
+        upsertOrder(state, action.payload)
+      })
+      .addCase(claimDelivery.rejected, (state, action) => {
+        state.busyId = null
+        state.error = String(action.payload ?? translateOrder('couldNotAcceptDelivery'))
+      })
+      .addCase(confirmDeliveryOtp.pending, (state, action) => {
+        state.busyId = action.meta.arg.id
+        state.error = null
+      })
+      .addCase(confirmDeliveryOtp.fulfilled, (state, action) => {
+        state.busyId = null
+        upsertOrder(state, action.payload)
+      })
+      .addCase(confirmDeliveryOtp.rejected, (state, action) => {
+        state.busyId = null
+        state.error = String(action.payload ?? translateOrder('couldNotVerifyOtp'))
+      })
   },
 })
 
-export const { clearOrderError, applyLiveOrder, removeLiveOrder } = ordersSlice.actions
+export const { clearOrderError, rememberLiveOrder, applyLiveOrder, removeLiveOrder } = ordersSlice.actions
 export default ordersSlice.reducer
