@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { money, mediaUrl } from '../lib/format'
+import { cartSalePrice } from '../lib/menuPrice'
+import { useNow } from '../lib/useNow'
+import { MenuPrice } from '../components/MenuPrice'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { Field } from '../components/Layout'
 import { PaymentPicker } from '../components/PaymentPicker'
@@ -19,12 +22,18 @@ import { alert, btn, btnDanger, btnGhost, control, empty, kicker, muted, page, p
 export function CartPage() {
   const { t } = useI18n()
   const items = useAppSelector((state) => state.cart.items)
+  const menus = useAppSelector((state) => state.catalog.menus)
   const customer = useAppSelector((state) => state.auth.customer)
   const dispatch = useAppDispatch()
   const paths = guestPaths(Boolean(customer))
-  const total = items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0)
+  const now = useNow()
+  const total = items.reduce((sum, item) => sum + cartSalePrice(item.menuItem, item.unitPrice, menus, now) * item.quantity, 0)
   const [pendingRemove, setPendingRemove] = useState<{ menuItem: string; name: string } | null>(null)
   const [confirmClear, setConfirmClear] = useState(false)
+
+  useEffect(() => {
+    if (menus.length === 0) void dispatch(loadCatalog())
+  }, [dispatch, menus.length])
 
   return (
     <div className={page}>
@@ -37,16 +46,22 @@ export function CartPage() {
       ) : (
         <div className={`${split} mt-4`}>
           <div className={stack}>
-            {items.map((item) => (
+            {items.map((item) => {
+              const menu = menus.find((entry) => entry._id === item.menuItem)
+              return (
               <article className={`${panel} ${stack}`} key={item.menuItem}>
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-3">
                     <div className="grid size-18 place-items-center overflow-hidden rounded-xl bg-linear-to-br from-[#efe2d0] to-[#d7c3a6] font-serif text-2xl">
                       {item.image ? <img className="h-full w-full object-cover" src={mediaUrl(item.image)} alt="" /> : item.name.slice(0, 1)}
                     </div>
-                    <div>
+                    <div className="grid gap-0.5">
                       <strong>{item.name}</strong>
-                      <p className={muted}>{money(item.unitPrice)}</p>
+                      {menu ? (
+                        <MenuPrice item={menu} className="items-start text-sm" size="sm" liveOnly />
+                      ) : (
+                        <p className={muted}>{money(cartSalePrice(item.menuItem, item.unitPrice, menus, now))}</p>
+                      )}
                     </div>
                   </div>
                   <div className="inline-flex items-center rounded-full border border-line">
@@ -78,7 +93,8 @@ export function CartPage() {
                   {t('remove')}
                 </button>
               </article>
-            ))}
+              )
+            })}
           </div>
           <aside className={`${panel} ${stack}`}>
             <h3 className="font-serif text-3xl font-medium">{money(total)}</h3>
@@ -118,6 +134,7 @@ export function CartPage() {
 export function CheckoutPage() {
   const { t } = useI18n()
   const items = useAppSelector((state) => state.cart.items)
+  const menus = useAppSelector((state) => state.catalog.menus)
   const tables = useAppSelector((state) => state.catalog.tables)
   const catalogStatus = useAppSelector((state) => state.catalog.status)
   const customer = useAppSelector((state) => state.auth.customer)
@@ -125,6 +142,7 @@ export function CheckoutPage() {
   const { placing, error } = useAppSelector((state) => state.orders)
   const dispatch = useAppDispatch()
   const navigate = useNavigate()
+  const now = useNow()
   const [orderType, setOrderType] = useState<OrderType>('delivery')
   const [table, setTable] = useState('')
   const [guestName, setGuestName] = useState(customer?.name ?? '')
@@ -138,7 +156,7 @@ export function CheckoutPage() {
   useEffect(() => {
     void dispatch(loadCatalog())
   }, [dispatch])
-  const total = items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0)
+  const total = items.reduce((sum, item) => sum + cartSalePrice(item.menuItem, item.unitPrice, menus, now) * item.quantity, 0)
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault()
@@ -160,7 +178,7 @@ export function CheckoutPage() {
         items: items.map((item) => ({
           menuItem: item.menuItem,
           name: item.name,
-          unitPrice: item.unitPrice,
+          unitPrice: cartSalePrice(item.menuItem, item.unitPrice, menus, now),
           quantity: item.quantity,
           specialInstructions: item.specialInstructions,
         })),
@@ -274,7 +292,7 @@ export function CheckoutPage() {
                 <OrderItemPhoto name={item.name} image={item.image} className="size-12 rounded-xl" />
                 <span>{item.quantity} × {item.name}</span>
               </div>
-              <span>{money(item.unitPrice * item.quantity)}</span>
+              <span>{money(cartSalePrice(item.menuItem, item.unitPrice, menus, now) * item.quantity)}</span>
             </div>
           ))}
         </aside>

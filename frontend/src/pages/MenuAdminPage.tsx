@@ -2,11 +2,24 @@ import { useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { ConfirmDialog } from '../components/ConfirmDialog'
+import { DateRangePicker } from '../components/DateRangePicker'
 import { Dialog, Field } from '../components/Layout'
 import { ImageSourceField } from '../components/MediaPicker'
 import { splitPicked, type PickedImage } from '../lib/mediaLibrary'
 import { BusyOverlay, ButtonBusy, PageSpinner, Spinner } from '../components/Spinner'
+import { MenuPrice } from '../components/MenuPrice'
 import { categoryId, mediaUrl, money } from '../lib/format'
+import {
+  defaultDiscountRange,
+  discountRangeDays,
+  endOfStartDay,
+  fromLocalInput,
+  rangeDurationMinutes,
+  salePrice,
+  toIsoRange,
+  toLocalInput,
+  untilOnlyRange,
+} from '../lib/menuPrice'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { createMenu, loadCatalog, removeMenu, saveMenu } from '../store/slices/catalogSlice'
 import { useI18n } from '../i18n/LanguageContext'
@@ -17,6 +30,16 @@ type ViewMode = 'list' | 'cards'
 type AvailabilityFilter = 'all' | 'available' | 'unavailable'
 
 const VIEW_KEY = 'rf_menu_view'
+const emptyForm = {
+  name: '',
+  description: '',
+  categoryId: '',
+  price: '',
+  discount: '',
+  discountStart: '',
+  discountEnd: '',
+  discountUntilOnly: false,
+}
 
 function readViewMode(): ViewMode {
   return localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'cards'
@@ -186,7 +209,8 @@ export function MenuAdminPage() {
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState<MenuItem | null>(null)
   const [view, setView] = useState<ViewMode>(readViewMode)
-  const [form, setForm] = useState({ name: '', description: '', categoryId: '', price: '' })
+  const [form, setForm] = useState(emptyForm)
+  const [formError, setFormError] = useState<string | null>(null)
   const [images, setImages] = useState<PickedImage[]>([])
   const [query, setQuery] = useState('')
   const [categoryFilter, setCategoryFilter] = useState('all')
@@ -217,13 +241,15 @@ export function MenuAdminPage() {
   function closeModal() {
     setOpen(false)
     setEditing(null)
-    setForm({ name: '', description: '', categoryId: '', price: '' })
+    setForm(emptyForm)
+    setFormError(null)
     setImages([])
   }
 
   function openAdd() {
     setEditing(null)
-    setForm({ name: '', description: '', categoryId: '', price: '' })
+    setForm(emptyForm)
+    setFormError(null)
     setImages([])
     setOpen(true)
   }
@@ -235,13 +261,56 @@ export function MenuAdminPage() {
       description: item.description ?? '',
       categoryId: categoryId(item.category),
       price: String(item.price),
+      discount: item.discount ? String(item.discount) : '',
+      discountStart: item.discountStartsAt
+        ? toLocalInput(item.discountStartsAt)
+        : item.discountEndsAt && item.discountDurationMinutes
+          ? toLocalInput(new Date(new Date(item.discountEndsAt).getTime() - item.discountDurationMinutes * 60 * 1000))
+          : '',
+      discountEnd: item.discountEndsAt
+        ? toLocalInput(item.discountEndsAt)
+        : item.discountStartsAt
+          ? endOfStartDay(item.discountStartsAt)
+          : '',
+      discountUntilOnly: false,
     })
+    setFormError(null)
     setImages([])
     setOpen(true)
   }
 
+  function readDiscount() {
+    if (form.discount.trim() === '') return 0
+    const discount = Number(form.discount)
+    if (!Number.isFinite(discount) || discount < 0 || discount > 100) return null
+    return discount
+  }
+
   async function onSubmit(event: FormEvent) {
     event.preventDefault()
+    const discount = readDiscount()
+    if (discount === null) {
+      setFormError(t('invalidDiscount'))
+      return
+    }
+    const untilOnly = Boolean(form.discountUntilOnly)
+    const resolved = untilOnly
+      ? untilOnlyRange(form.discountEnd || form.discountStart)
+      : { start: form.discountStart, end: form.discountEnd || (form.discountStart ? endOfStartDay(form.discountStart) : '') }
+    const discountEnd = resolved.end
+    const duration = rangeDurationMinutes(resolved.start, discountEnd)
+    const range = toIsoRange(resolved.start, discountEnd, untilOnly)
+    const startAt = fromLocalInput(resolved.start)
+    const endAt = fromLocalInput(discountEnd)
+    if (discount > 0 && (!startAt || !range)) {
+      setFormError(t('invalidDiscountDuration'))
+      return
+    }
+    if (discount > 0 && (duration === null || duration < 1 || !endAt || endAt.getTime() <= Date.now())) {
+      setFormError(t('invalidDiscountEnd'))
+      return
+    }
+    setFormError(null)
     const picked = splitPicked(images)
     if (editing) {
       const result = await dispatch(
@@ -252,6 +321,10 @@ export function MenuAdminPage() {
             description: form.description,
             category: form.categoryId,
             price: Number(form.price),
+            discount,
+            discountDurationMinutes: discount > 0 ? duration ?? 0 : 0,
+            discountStartsAt: discount > 0 ? range?.discountStartsAt ?? null : null,
+            discountEndsAt: discount > 0 ? range?.discountEndsAt ?? null : null,
           },
           images: picked.files,
           mediaUrls: picked.mediaUrls,
@@ -267,6 +340,10 @@ export function MenuAdminPage() {
         description: form.description,
         categoryId: form.categoryId,
         price: Number(form.price),
+        discount,
+        discountDurationMinutes: discount > 0 ? duration ?? 0 : 0,
+        discountStartsAt: discount > 0 ? range?.discountStartsAt ?? null : null,
+        discountEndsAt: discount > 0 ? range?.discountEndsAt ?? null : null,
         images: picked.files,
         mediaUrls: picked.mediaUrls,
       }),
@@ -367,7 +444,7 @@ export function MenuAdminPage() {
                     <strong>{item.name}</strong>
                     <div className={muted}>{categoryName(item)}</div>
                   </td>
-                  <td>{money(item.price)}</td>
+                  <td><MenuPrice item={item} /></td>
                   <td>
                     <div className="flex flex-wrap gap-1">
                       <span className={pill(item.isAvailable === false ? 'cancelled' : 'available')}>
@@ -404,7 +481,7 @@ export function MenuAdminPage() {
                     <strong>{item.name}</strong>
                     <p className={`${muted} mt-1 text-sm`}>{categoryName(item)}</p>
                   </div>
-                  <span className="font-serif text-xl">{money(item.price)}</span>
+                  <MenuPrice item={item} className="font-serif text-xl" />
                 </div>
                 <p className={`${muted} text-sm`}>{item.description || t('preparedToOrder')}</p>
                 <div className="flex flex-wrap gap-1">
@@ -419,7 +496,7 @@ export function MenuAdminPage() {
           ))}
         </div>
       )}
-      <Dialog title={editing ? t('editMenu') : t('addMenu')} open={open} onClose={closeModal}>
+      <Dialog title={editing ? t('editMenu') : t('addMenu')} open={open} onClose={closeModal} wide>
         <form className={stack} onSubmit={onSubmit}>
           <div className="grid gap-3 md:grid-cols-2">
             <Field label={t('name')}>
@@ -435,7 +512,53 @@ export function MenuAdminPage() {
                 required
               />
             </Field>
+            <Field label={t('discountOptional')}>
+              <input
+                type="number"
+                min="0"
+                max="100"
+                step="0.01"
+                value={form.discount}
+                onChange={(event) => {
+                  const discount = event.target.value
+                  const range = Number(discount) > 0 && !form.discountStart ? defaultDiscountRange() : null
+                  setForm({
+                    ...form,
+                    discount,
+                    discountStart: range ? range.start : Number(discount) > 0 ? form.discountStart : '',
+                    discountEnd: range ? range.end : Number(discount) > 0 ? form.discountEnd : '',
+                    discountUntilOnly: range ? true : Number(discount) > 0 ? form.discountUntilOnly : false,
+                  })
+                }}
+              />
+            </Field>
           </div>
+          {Number(form.discount) > 0 && (
+            <div className="grid gap-2">
+              <p className="text-sm text-bark">{t('discountRange')}</p>
+              <DateRangePicker
+                start={form.discountStart}
+                end={form.discountEnd}
+                untilOnly={form.discountUntilOnly}
+                onChange={({ start, end, untilOnly }) =>
+                  setForm({ ...form, discountStart: start, discountEnd: end, discountUntilOnly: untilOnly })
+                }
+              />
+            </div>
+          )}
+          {form.price !== '' && Number(form.discount) > 0 && Number(form.discount) <= 100 && (
+            <p className={muted}>
+              {t('salePrice')}: {money(salePrice({ price: Number(form.price), discount: Number(form.discount) }))}
+              {' · '}
+              <span className="line-through">{money(Number(form.price))}</span>
+              {discountRangeDays(form.discountUntilOnly ? toLocalInput(new Date()) : form.discountStart, form.discountEnd) === 1
+                ? ` · ${t('discountRangeDay')}`
+                : discountRangeDays(form.discountUntilOnly ? toLocalInput(new Date()) : form.discountStart, form.discountEnd)
+                  ? ` · ${t('discountRangeDays', { days: discountRangeDays(form.discountUntilOnly ? toLocalInput(new Date()) : form.discountStart, form.discountEnd) })}`
+                  : ''}
+            </p>
+          )}
+          {formError && <p className={alert}>{formError}</p>}
           <Field label={t('category')}>
             <select value={form.categoryId} onChange={(event) => setForm({ ...form, categoryId: event.target.value })} required>
               <option value="">{t('choose')}</option>

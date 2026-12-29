@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Logo } from '../components/Logo'
 import { PageSpinner } from '../components/Spinner'
-import { mediaUrl, money, categoryId } from '../lib/format'
+import { MenuPrice } from '../components/MenuPrice'
+import { mediaUrl, categoryId } from '../lib/format'
+import { salePrice } from '../lib/menuPrice'
 import { averageRating, dishReviews } from '../lib/reviews'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { addToCart } from '../store/slices/cartSlice'
@@ -45,7 +47,7 @@ function DishCard({ item, categoryName, index = 0 }: { item: MenuItem; categoryN
       <div className="flex flex-1 flex-col gap-2 p-4">
         <div className="flex items-center justify-between gap-3">
           <strong>{item.name}</strong>
-          <span className="font-serif text-xl">{money(item.price)}</span>
+          <MenuPrice item={item} className="font-serif text-xl" />
         </div>
         <p className={muted}>{categoryName || t('kitchen')}</p>
         {reviews.length > 0 && (
@@ -64,7 +66,7 @@ function DishCard({ item, categoryName, index = 0 }: { item: MenuItem; categoryN
               addToCart({
                 menuItem: item._id,
                 name: item.name,
-                unitPrice: Number(item.price),
+                unitPrice: salePrice(item),
                 image: item.images?.[0],
               }),
             )

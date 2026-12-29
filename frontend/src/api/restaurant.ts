@@ -80,6 +80,10 @@ export async function addMenu(input: {
   description: string
   categoryId: string
   price: number
+  discount?: number
+  discountDurationMinutes?: number
+  discountStartsAt?: string | null
+  discountEndsAt?: string | null
   images?: File[]
   mediaUrls?: string[]
 }) {
@@ -88,6 +92,10 @@ export async function addMenu(input: {
   body.append('description', input.description)
   body.append('catagory', input.categoryId)
   body.append('price', String(input.price))
+  body.append('discount', String(input.discount ?? 0))
+  body.append('discountDurationMinutes', String(input.discountDurationMinutes ?? 0))
+  if (input.discountStartsAt) body.append('discountStartsAt', input.discountStartsAt)
+  if (input.discountEndsAt) body.append('discountEndsAt', input.discountEndsAt)
   input.images?.forEach((file) => body.append('image', file))
   input.mediaUrls?.forEach((url) => body.append('mediaUrls', url))
   const { data } = await api.post('/api/v1/menu/add-menu', body)
@@ -105,6 +113,10 @@ export async function updateMenu(
     if (body.name !== undefined) form.append('name', body.name)
     if (body.description !== undefined) form.append('description', body.description ?? '')
     if (body.price !== undefined) form.append('price', String(body.price))
+    if (body.discount !== undefined) form.append('discount', String(body.discount))
+    if (body.discountDurationMinutes !== undefined) form.append('discountDurationMinutes', String(body.discountDurationMinutes))
+    if (body.discountStartsAt !== undefined) form.append('discountStartsAt', body.discountStartsAt ?? '')
+    if (body.discountEndsAt !== undefined) form.append('discountEndsAt', body.discountEndsAt ?? '')
     const category = typeof body.category === 'string' ? body.category : body.category?._id
     if (category) form.append('category', category)
     images?.forEach((file) => form.append('image', file))

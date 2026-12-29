@@ -1,5 +1,6 @@
 const menuModels = require("../models/menu.models");
 const { publicUrl, readMediaUrls, rememberUploadedFiles, resolveMediaUrls, deleteUnusedMedia } = require("../services/media.service");
+const { parseDiscount, parseDurationMinutes, discountWindow, discountRange } = require("../services/menuPrice");
 
 /**
  * @function isMenuExist to find already existed menu
@@ -24,11 +25,17 @@ const addMenu = async (req, res) => {
         const mediaUrls = await resolveMediaUrls(readMediaUrls(req.body));
         const images = [...files.map((file) => publicUrl(file)), ...mediaUrls];
         if (!images.length) return res.status(400).json({ message: 'Add at least one photo from your computer or media.' });
+        const discount = parseDiscount(req.body.discount);
+        const window =
+            req.body.discountStartsAt || req.body.discountEndsAt
+                ? discountRange(discount, req.body.discountStartsAt, req.body.discountEndsAt)
+                : discountWindow(discount, parseDurationMinutes(req.body.discountDurationMinutes));
         const menu = await menuModels.create({
             name,
             category: catagory,
             description,
             price,
+            ...window,
             images
         })
         return res.status(201).json({ data: { menu } })
@@ -79,6 +86,34 @@ const updateMenu = async (req, res) => {
         if (typeof req.body.name === "string") updates.name = req.body.name;
         if (typeof req.body.description === "string") updates.description = req.body.description;
         if (req.body.price !== undefined) updates.price = Number(req.body.price);
+        if (
+            req.body.discount !== undefined ||
+            req.body.discountDurationMinutes !== undefined ||
+            req.body.discountStartsAt !== undefined ||
+            req.body.discountEndsAt !== undefined
+        ) {
+            const discount = parseDiscount(req.body.discount !== undefined ? req.body.discount : existing.discount);
+            if (discount <= 0) {
+                Object.assign(updates, discountRange(0));
+            } else if (req.body.discountStartsAt !== undefined || req.body.discountEndsAt !== undefined) {
+                Object.assign(
+                    updates,
+                    discountRange(
+                        discount,
+                        req.body.discountStartsAt !== undefined ? req.body.discountStartsAt : existing.discountStartsAt,
+                        req.body.discountEndsAt !== undefined ? req.body.discountEndsAt : existing.discountEndsAt,
+                        existing,
+                    ),
+                );
+            } else {
+                const duration = parseDurationMinutes(
+                    req.body.discountDurationMinutes !== undefined
+                        ? req.body.discountDurationMinutes
+                        : existing.discountDurationMinutes,
+                );
+                Object.assign(updates, discountWindow(discount, duration, existing));
+            }
+        }
         const category = req.body.category || req.body.catagory;
         if (category) updates.category = category;
         if (req.body.isAvailable !== undefined) {

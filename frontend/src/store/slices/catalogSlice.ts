@@ -118,6 +118,10 @@ export const createMenu = createAsyncThunk(
       description: string
       categoryId: string
       price: number
+      discount?: number
+      discountDurationMinutes?: number
+      discountStartsAt?: string | null
+      discountEndsAt?: string | null
       images?: File[]
       mediaUrls?: string[]
     },

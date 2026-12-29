@@ -3,6 +3,8 @@ const mongoose = require('mongoose');
 const orderModels = require('../models/order.models');
 const customerModels = require('../models/customer.models');
 const tableModels = require('../models/table.models');
+const menuModels = require('../models/menu.models');
+const { salePriceForMenu } = require('./menuPrice');
 const { v4 } = require('uuid');
 const redisClient = require('../utils/redis');
 const { emitOrderEvent, emitTableEvent } = require('../utils/socket');
@@ -168,6 +170,24 @@ async function sendDeliveryOtp(order) {
   return updated || order;
 }
 
+async function priceOrderItems(items) {
+  const ids = items.map((item) => item.menuItem).filter((id) => mongoose.Types.ObjectId.isValid(id));
+  const menus = ids.length ? await menuModels.find({ _id: { $in: ids } }).exec() : [];
+  const byId = new Map(menus.map((menu) => [String(menu._id), menu]));
+  return items.map((item) => {
+    const menu = byId.get(String(item.menuItem));
+    const unitPrice = menu ? salePriceForMenu(menu) : Number(item.unitPrice) || 0;
+    const quantity = Number(item.quantity) || 0;
+    return {
+      ...item,
+      name: menu?.name || item.name,
+      unitPrice,
+      quantity,
+      subtotal: unitPrice * quantity,
+    };
+  });
+}
+
 async function createOrder(payload) {
   const { items, customer, table, orderType, guestName, guestPhone, deliveryAddress, paymentMethod } = payload;
   const PAYMENT_METHODS = ['cod', 'jazzcash'];
@@ -195,6 +215,8 @@ async function createOrder(payload) {
   const bookedTableId = orderType === 'dine-in' ? table : undefined;
   if (bookedTableId) await occupyTable(bookedTableId);
 
+  const pricedItems = await priceOrderItems(items);
+
   let order;
   try {
     const created = await orderModels.create({
@@ -211,8 +233,8 @@ async function createOrder(payload) {
         notes: deliveryAddress.notes?.trim(),
       } : undefined,
       paymentMethod: orderType === 'delivery' ? paymentMethod : undefined,
-      items: items.map((item) => ({ ...item, subtotal: item.unitPrice * item.quantity })),
-      subtotal: items.reduce((sum, item) => sum + (item?.unitPrice * item?.quantity), 0),
+      items: pricedItems,
+      subtotal: pricedItems.reduce((sum, item) => sum + (item?.unitPrice * item?.quantity), 0),
       statusHistory: [{ status: 'pending', at: new Date() }],
     });
     order = await populateOrder(orderModels.findById(created._id));

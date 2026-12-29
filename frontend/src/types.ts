@@ -97,6 +97,10 @@ export interface MenuItem {
   category: string | { _id: string; name?: string }
   description?: string
   price: number
+  discount?: number
+  discountDurationMinutes?: number
+  discountStartsAt?: string | null
+  discountEndsAt?: string | null
   images?: string[]
   isAvailable?: boolean
   isFeatured?: boolean

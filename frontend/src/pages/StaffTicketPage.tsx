@@ -5,7 +5,10 @@ import { ConfirmDialog } from '../components/ConfirmDialog'
 import { OrderItemPhoto } from '../components/OrderItems'
 import { PaymentPicker } from '../components/PaymentPicker'
 import { BusyOverlay, ButtonBusy, PageSpinner, Spinner } from '../components/Spinner'
+import { MenuPrice } from '../components/MenuPrice'
 import { categoryId, mediaUrl, money } from '../lib/format'
+import { salePrice } from '../lib/menuPrice'
+import { useNow } from '../lib/useNow'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { loadCatalog } from '../store/slices/catalogSlice'
 import { clearOrderError, submitOrder } from '../store/slices/ordersSlice'
@@ -40,6 +43,7 @@ export function StaffTicketPage() {
   const [filter, setFilter] = useState('all')
   const [query, setQuery] = useState('')
   const [pendingRemove, setPendingRemove] = useState<DraftLine | null>(null)
+  const now = useNow()
 
   useEffect(() => {
     void dispatch(loadCatalog())
@@ -57,9 +61,14 @@ export function StaffTicketPage() {
     return matchesCategory && haystack.includes(query.trim().toLowerCase())
   })
 
+  function currentPrice(line: DraftLine) {
+    const menu = menus.find((item) => item._id === line.menuItem)
+    return menu ? salePrice(menu, now) : line.unitPrice
+  }
+
   const total = useMemo(
-    () => lines.reduce((sum, line) => sum + line.unitPrice * line.quantity, 0),
-    [lines],
+    () => lines.reduce((sum, line) => sum + currentPrice(line) * line.quantity, 0),
+    [lines, menus, now],
   )
 
   function quantityOf(id: string) {
@@ -77,7 +86,7 @@ export function StaffTicketPage() {
       }
       return [
         ...current,
-        { menuItem: dish._id, name: dish.name, unitPrice: Number(dish.price), quantity: 1 },
+        { menuItem: dish._id, name: dish.name, unitPrice: salePrice(dish, now), quantity: 1 },
       ]
     })
   }
@@ -169,7 +178,7 @@ export function StaffTicketPage() {
                     <div className="flex flex-1 flex-col gap-1 p-2.5">
                       <div className="flex items-start justify-between gap-2">
                         <strong className="text-sm leading-tight">{item.name}</strong>
-                        <span className="font-serif text-sm">{money(item.price)}</span>
+                        <MenuPrice item={item} className="font-serif text-sm" size="sm" />
                       </div>
                       <p className={`${muted} text-xs`}>{names.get(categoryId(item.category)) || t('kitchen')}</p>
                       {count > 0 ? (
@@ -228,7 +237,7 @@ export function StaffTicketPage() {
                   <span>{line.quantity} × {line.name}</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span>{money(line.unitPrice * line.quantity)}</span>
+                  <span>{money(currentPrice(line) * line.quantity)}</span>
                   <button
                     type="button"
                     className="text-sm text-danger"
