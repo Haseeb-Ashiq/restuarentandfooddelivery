@@ -1,4 +1,5 @@
 const catagoryModels = require("../models/catagory.models");
+const { publicUrl, readMediaUrls, rememberUploadedFiles, resolveMediaUrls } = require("../services/media.service");
 
 /**
  * @function isCatagoryExist to find already existed catagories
@@ -19,15 +20,24 @@ const addCatagory = async (req, res) => {
     try {
         const { name, description } = req.body;
         const file = req.file
+        let image;
+        if (file) {
+            await rememberUploadedFiles(file, req._user?._id, 'category');
+            image = { name: file.originalname, url: publicUrl(file) };
+        } else {
+            const [mediaUrl] = await resolveMediaUrls(readMediaUrls(req.body));
+            if (!mediaUrl) return res.status(400).json({ message: 'Add a photo from your computer or media.' });
+            image = { name: req.body.mediaName || name, url: mediaUrl };
+        }
         const catagory = await catagoryModels.create({
             name,
             description,
-            image: { name: file.originalname, url: `localhost:5000/public/${file.filename}` },
+            image,
             isActive: true
         })
         return res.status(201).json({ data: { catagory } })
     } catch (error) {
-        return res.status(500).json(error.message)
+        return res.status(error.status || 500).json({ message: error.message })
     }
 }
 
@@ -76,12 +86,16 @@ const updateCatagory = async (req, res) => {
             updates.isActive = req.body.isActive === true || req.body.isActive === "true";
         }
         if (req.file) {
-            updates.image = { name: req.file.originalname, url: `localhost:5000/public/${req.file.filename}` };
+            await rememberUploadedFiles(req.file, req._user?._id, 'category');
+            updates.image = { name: req.file.originalname, url: publicUrl(req.file) };
+        } else {
+            const [mediaUrl] = await resolveMediaUrls(readMediaUrls(req.body));
+            if (mediaUrl) updates.image = { name: req.body.mediaName || existing.image?.name || existing.name, url: mediaUrl };
         }
         const updatedCatagory = await catagoryModels.findByIdAndUpdate(id, updates, { new: true }).exec();
         return res.status(200).json({ data: { updatedCatagory } });
     } catch (error) {
-        return res.status(500).json(error.message);
+        return res.status(error.status || 500).json({ message: error.message });
     }
 }
 

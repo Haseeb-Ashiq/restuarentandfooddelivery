@@ -69,7 +69,10 @@ export const loadCatalog = createAsyncThunk('catalog/load', async (_, { rejectWi
 
 export const createCategory = createAsyncThunk(
   'catalog/category/create',
-  async (input: { name: string; description: string; image: File }, { rejectWithValue }) => {
+  async (
+    input: { name: string; description: string; image?: File | null; mediaUrl?: string; mediaName?: string },
+    { rejectWithValue },
+  ) => {
     try {
       return await addCategory(input)
     } catch (error) {
@@ -80,9 +83,15 @@ export const createCategory = createAsyncThunk(
 
 export const saveCategory = createAsyncThunk(
   'catalog/category/save',
-  async (input: { id: string; body: Partial<Category>; image?: File | null }, { rejectWithValue }) => {
+  async (
+    input: { id: string; body: Partial<Category>; image?: File | null; mediaUrl?: string; mediaName?: string },
+    { rejectWithValue },
+  ) => {
     try {
-      return await updateCategory(input.id, input.body, input.image)
+      return await updateCategory(input.id, input.body, input.image, {
+        url: input.mediaUrl,
+        name: input.mediaName,
+      })
     } catch (error) {
       return rejectWithValue(errorMessage(error))
     }
@@ -104,7 +113,14 @@ export const removeCategory = createAsyncThunk(
 export const createMenu = createAsyncThunk(
   'catalog/menu/create',
   async (
-    input: { name: string; description: string; categoryId: string; price: number; images: File[] },
+    input: {
+      name: string
+      description: string
+      categoryId: string
+      price: number
+      images?: File[]
+      mediaUrls?: string[]
+    },
     { rejectWithValue },
   ) => {
     try {
@@ -117,9 +133,12 @@ export const createMenu = createAsyncThunk(
 
 export const saveMenu = createAsyncThunk(
   'catalog/menu/save',
-  async (input: { id: string; body: Partial<MenuItem>; images?: File[] }, { rejectWithValue }) => {
+  async (
+    input: { id: string; body: Partial<MenuItem>; images?: File[]; mediaUrls?: string[] },
+    { rejectWithValue },
+  ) => {
     try {
-      return await updateMenu(input.id, input.body, input.images)
+      return await updateMenu(input.id, input.body, input.images, input.mediaUrls)
     } catch (error) {
       return rejectWithValue(errorMessage(error))
     }

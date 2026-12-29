@@ -4,6 +4,7 @@ import { Dialog, Field } from '../components/Layout'
 import { ImageSourceField } from '../components/MediaPicker'
 import { BusyOverlay, ButtonBusy, PageSpinner, Spinner } from '../components/Spinner'
 import { mediaUrl } from '../lib/format'
+import { splitPicked, type PickedImage } from '../lib/mediaLibrary'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
 import {
   clearCatalogError,
@@ -165,7 +166,7 @@ export function CategoriesPage() {
   const [view, setView] = useState<ViewMode>(readViewMode)
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
-  const [image, setImage] = useState<File | null>(null)
+  const [image, setImage] = useState<PickedImage | null>(null)
 
   useEffect(() => {
     void dispatch(loadCatalog())
@@ -202,13 +203,30 @@ export function CategoriesPage() {
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault()
+    const picked = image ? splitPicked([image]) : { files: [], mediaUrls: [], mediaName: undefined }
     if (editing) {
-      const result = await dispatch(saveCategory({ id: editing._id, body: { name, description }, image }))
+      const result = await dispatch(
+        saveCategory({
+          id: editing._id,
+          body: { name, description },
+          image: picked.files[0] ?? null,
+          mediaUrl: picked.mediaUrls[0],
+          mediaName: picked.mediaName,
+        }),
+      )
       if (saveCategory.fulfilled.match(result)) closeModal()
       return
     }
     if (!image) return
-    const result = await dispatch(createCategory({ name, description, image }))
+    const result = await dispatch(
+      createCategory({
+        name,
+        description,
+        image: picked.files[0] ?? null,
+        mediaUrl: picked.mediaUrls[0],
+        mediaName: picked.mediaName,
+      }),
+    )
     if (createCategory.fulfilled.match(result)) closeModal()
   }
 
@@ -311,10 +329,10 @@ export function CategoriesPage() {
           )}
           <ImageSourceField
             label={editing ? t('replacePhoto') : t('photo')}
-            files={image ? [image] : []}
+            images={image ? [image] : []}
             required={!editing}
             inputKey={editing?._id ?? 'new'}
-            onChange={(files) => setImage(files[0] ?? null)}
+            onChange={(images) => setImage(images[0] ?? null)}
           />
           <Field label={t('description')}>
             <textarea value={description} onChange={(event) => setDescription(event.target.value)} />

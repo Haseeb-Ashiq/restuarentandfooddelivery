@@ -26,7 +26,7 @@ const upload = multer({
 })
 menuRouter = express.Router();
 
-menuRouter.post('/add-menu', upload.array('image'), addMenu);
+menuRouter.post('/add-menu', authMiddleware, upload.array('image'), addMenu);
 menuRouter.get('/get-menues', getMenues);
 menuRouter.get('/get-menu/:id', authMiddleware, getMenu);
 menuRouter.patch('/update-menu/:id', authMiddleware, upload.array('image'), updateMenu);

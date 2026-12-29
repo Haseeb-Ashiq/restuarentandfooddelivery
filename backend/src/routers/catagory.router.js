@@ -25,7 +25,7 @@ const upload = multer({
 })
 catagoryRouter = express.Router();
 
-catagoryRouter.post('/add-catagory', upload.single('image'), addCatagory);
+catagoryRouter.post('/add-catagory', authMiddleware, upload.single('image'), addCatagory);
 catagoryRouter.get('/get-catagories', getCatagories);
 catagoryRouter.get('/get-catagory/:id', authMiddleware, getCatagory);
 catagoryRouter.patch('/update-catagory/:id', authMiddleware, upload.single('image'), updateCatagory);

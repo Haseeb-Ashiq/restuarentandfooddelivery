@@ -1,5 +1,6 @@
 const designModels = require('../models/design.models');
 const userModels = require('../models/user.models');
+const { rememberUploadedFiles } = require('../services/media.service');
 
 async function houseDesigner(req, res) {
     const staff = await userModels.findById(req._user?._id).select('name role').exec();
@@ -47,6 +48,7 @@ const addDesign = async (req, res) => {
         if (!name || !canvasJson || !width || !height) {
             return res.status(400).json({ message: 'Name, size, and canvas data are required.' });
         }
+        if (req.file) await rememberUploadedFiles(req.file, staff._id, 'design');
         const design = await designModels.create({
             name,
             kind,
@@ -73,7 +75,10 @@ const updateDesign = async (req, res) => {
         if (req.body.width) updates.width = Number(req.body.width);
         if (req.body.height) updates.height = Number(req.body.height);
         if (typeof req.body.canvasJson === 'string' && req.body.canvasJson) updates.canvasJson = req.body.canvasJson;
-        if (req.file) updates.preview = previewUrl(req.file);
+        if (req.file) {
+            await rememberUploadedFiles(req.file, req._user?._id, 'design');
+            updates.preview = previewUrl(req.file);
+        }
         const design = await designModels.findByIdAndUpdate(req.params.id, updates, { new: true }).exec();
         return res.status(200).json({ data: { design } });
     } catch (error) {

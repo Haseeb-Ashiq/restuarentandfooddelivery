@@ -1,4 +1,5 @@
 const menuModels = require("../models/menu.models");
+const { publicUrl, readMediaUrls, rememberUploadedFiles, resolveMediaUrls } = require("../services/media.service");
 
 /**
  * @function isMenuExist to find already existed menu
@@ -18,17 +19,21 @@ const isMenuExist = async (params) => {
 const addMenu = async (req, res) => {
     try {
         const { name, description, catagory, price } = req.body;
-        const file = req.files
+        const files = req.files || [];
+        await rememberUploadedFiles(files, req._user?._id, 'menu');
+        const mediaUrls = await resolveMediaUrls(readMediaUrls(req.body));
+        const images = [...files.map((file) => publicUrl(file)), ...mediaUrls];
+        if (!images.length) return res.status(400).json({ message: 'Add at least one photo from your computer or media.' });
         const menu = await menuModels.create({
             name,
             category: catagory,
             description,
             price,
-            images: file.map(f => `localhost:5000/public/${f.filename}`)
+            images
         })
         return res.status(201).json({ data: { menu } })
     } catch (error) {
-        return res.status(500).json(error.message)
+        return res.status(error.status || 500).json({ message: error.message })
     }
 }
 
@@ -82,13 +87,16 @@ const updateMenu = async (req, res) => {
         if (req.body.isFeatured !== undefined) {
             updates.isFeatured = req.body.isFeatured === true || req.body.isFeatured === "true";
         }
-        if (req.files && req.files.length) {
-            updates.images = req.files.map((file) => `localhost:5000/public/${file.filename}`);
+        const files = req.files || [];
+        const mediaUrls = await resolveMediaUrls(readMediaUrls(req.body));
+        if (files.length || mediaUrls.length) {
+            await rememberUploadedFiles(files, req._user?._id, 'menu');
+            updates.images = [...files.map((file) => publicUrl(file)), ...mediaUrls];
         }
         const updatedMenu = await menuModels.findByIdAndUpdate(id, updates, { new: true }).exec();
         return res.status(200).json({ data: { updatedMenu } });
     } catch (error) {
-        return res.status(500).json(error.message);
+        return res.status(error.status || 500).json({ message: error.message });
     }
 }
 

@@ -1,26 +1,64 @@
 import { api } from './client'
+import type { LibraryItem, MediaSource } from '../lib/mediaLibrary'
 import type { Category, Design, DiningTable, MenuItem, Order, OrderType, Pagination, PaymentMethod, SalesReport, SalesStats } from '../types'
+
+type MediaRecord = {
+  _id: string
+  name: string
+  url: string
+  source?: MediaSource
+  createdAt?: string
+}
+
+function toLibraryItem(row: MediaRecord): LibraryItem {
+  return {
+    id: row._id,
+    name: row.name,
+    url: row.url,
+    source: row.source ?? 'upload',
+    createdAt: row.createdAt,
+  }
+}
 
 export async function fetchCategories() {
   const { data } = await api.get('/api/v1/catagory/get-catagories')
   return (data.data.catagories ?? []) as Category[]
 }
 
-export async function addCategory(input: { name: string; description: string; image: File }) {
+export async function addCategory(input: {
+  name: string
+  description: string
+  image?: File | null
+  mediaUrl?: string
+  mediaName?: string
+}) {
   const body = new FormData()
   body.append('name', input.name)
   body.append('description', input.description)
-  body.append('image', input.image)
+  if (input.image) body.append('image', input.image)
+  if (input.mediaUrl) {
+    body.append('mediaUrl', input.mediaUrl)
+    if (input.mediaName) body.append('mediaName', input.mediaName)
+  }
   const { data } = await api.post('/api/v1/catagory/add-catagory', body)
   return data.data.catagory as Category
 }
 
-export async function updateCategory(id: string, body: Partial<Category>, image?: File | null) {
-  if (image) {
+export async function updateCategory(
+  id: string,
+  body: Partial<Category>,
+  image?: File | null,
+  media?: { url?: string; name?: string },
+) {
+  if (image || media?.url) {
     const form = new FormData()
     if (body.name !== undefined) form.append('name', body.name)
     if (body.description !== undefined) form.append('description', body.description)
-    form.append('image', image)
+    if (image) form.append('image', image)
+    if (media?.url) {
+      form.append('mediaUrl', media.url)
+      if (media.name) form.append('mediaName', media.name)
+    }
     const { data } = await api.patch(`/api/v1/catagory/update-catagory/${id}`, form)
     return data.data.updatedCatagory as Category
   }
@@ -42,27 +80,35 @@ export async function addMenu(input: {
   description: string
   categoryId: string
   price: number
-  images: File[]
+  images?: File[]
+  mediaUrls?: string[]
 }) {
   const body = new FormData()
   body.append('name', input.name)
   body.append('description', input.description)
   body.append('catagory', input.categoryId)
   body.append('price', String(input.price))
-  input.images.forEach((file) => body.append('image', file))
+  input.images?.forEach((file) => body.append('image', file))
+  input.mediaUrls?.forEach((url) => body.append('mediaUrls', url))
   const { data } = await api.post('/api/v1/menu/add-menu', body)
   return data.data.menu as MenuItem
 }
 
-export async function updateMenu(id: string, body: Partial<MenuItem>, images?: File[]) {
-  if (images && images.length > 0) {
+export async function updateMenu(
+  id: string,
+  body: Partial<MenuItem>,
+  images?: File[],
+  mediaUrls?: string[],
+) {
+  if ((images && images.length > 0) || (mediaUrls && mediaUrls.length > 0)) {
     const form = new FormData()
     if (body.name !== undefined) form.append('name', body.name)
     if (body.description !== undefined) form.append('description', body.description ?? '')
     if (body.price !== undefined) form.append('price', String(body.price))
     const category = typeof body.category === 'string' ? body.category : body.category?._id
     if (category) form.append('category', category)
-    images.forEach((file) => form.append('image', file))
+    images?.forEach((file) => form.append('image', file))
+    mediaUrls?.forEach((url) => form.append('mediaUrls', url))
     const { data } = await api.patch(`/api/v1/menu/update-menu/${id}`, form)
     return data.data.updatedMenu as MenuItem
   }
@@ -218,4 +264,20 @@ export async function saveDesign(input: {
 
 export async function deleteDesign(id: string) {
   await api.delete(`/api/v1/design/delete-design/${id}`)
+}
+
+export async function fetchMedia() {
+  const { data } = await api.get('/api/v1/media/get-media')
+  return ((data.data.media ?? []) as MediaRecord[]).map(toLibraryItem)
+}
+
+export async function uploadMedia(files: File[]) {
+  const body = new FormData()
+  files.forEach((file) => body.append('image', file))
+  const { data } = await api.post('/api/v1/media/upload-media', body)
+  return ((data.data.media ?? []) as MediaRecord[]).map(toLibraryItem)
+}
+
+export async function deleteMedia(id: string) {
+  await api.delete(`/api/v1/media/delete-media/${id}`)
 }

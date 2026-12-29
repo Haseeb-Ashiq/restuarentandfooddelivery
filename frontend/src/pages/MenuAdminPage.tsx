@@ -3,6 +3,7 @@ import type { FormEvent, ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Dialog, Field } from '../components/Layout'
 import { ImageSourceField } from '../components/MediaPicker'
+import { splitPicked, type PickedImage } from '../lib/mediaLibrary'
 import { BusyOverlay, ButtonBusy, PageSpinner, Spinner } from '../components/Spinner'
 import { categoryId, mediaUrl, money } from '../lib/format'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
@@ -177,7 +178,7 @@ export function MenuAdminPage() {
   const [editing, setEditing] = useState<MenuItem | null>(null)
   const [view, setView] = useState<ViewMode>(readViewMode)
   const [form, setForm] = useState({ name: '', description: '', categoryId: '', price: '' })
-  const [images, setImages] = useState<File[]>([])
+  const [images, setImages] = useState<PickedImage[]>([])
   const [query, setQuery] = useState('')
   const [categoryFilter, setCategoryFilter] = useState('all')
   const [availability, setAvailability] = useState<AvailabilityFilter>('all')
@@ -231,6 +232,7 @@ export function MenuAdminPage() {
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault()
+    const picked = splitPicked(images)
     if (editing) {
       const result = await dispatch(
         saveMenu({
@@ -241,19 +243,22 @@ export function MenuAdminPage() {
             category: form.categoryId,
             price: Number(form.price),
           },
-          images,
+          images: picked.files,
+          mediaUrls: picked.mediaUrls,
         }),
       )
       if (saveMenu.fulfilled.match(result)) closeModal()
       return
     }
+    if (images.length === 0) return
     const result = await dispatch(
       createMenu({
         name: form.name,
         description: form.description,
         categoryId: form.categoryId,
         price: Number(form.price),
-        images,
+        images: picked.files,
+        mediaUrls: picked.mediaUrls,
       }),
     )
     if (createMenu.fulfilled.match(result)) closeModal()
@@ -443,7 +448,8 @@ export function MenuAdminPage() {
           <ImageSourceField
             label={editing ? t('replacePhotos') : t('photos')}
             multiple
-            files={images}
+            images={images}
+            required={!editing}
             inputKey={editing?._id ?? 'new'}
             onChange={setImages}
           />

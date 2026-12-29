@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react'
 import type { ChangeEvent } from 'react'
+import { errorMessage } from '../api/client'
 import { PageSpinner } from '../components/Spinner'
-import { uploadToLibrary, useMediaLibrary } from '../lib/useMediaLibrary'
+import { removeFromLibrary, uploadToLibrary, useMediaLibrary } from '../lib/useMediaLibrary'
 import { mediaUrl, when } from '../lib/format'
-import { removeUpload, type LibraryItem, type MediaSource } from '../lib/mediaLibrary'
+import { type LibraryItem, type MediaSource } from '../lib/mediaLibrary'
 import { useI18n } from '../i18n/LanguageContext'
 import { alert, btn, btnDanger, chip, control, empty, grid, kicker, muted, panel, pill, stack, title } from '../ui'
 
@@ -41,8 +42,8 @@ export function MediaPage() {
     setError(null)
     try {
       await uploadToLibrary(files)
-    } catch {
-      setError(t('couldNotUploadMedia'))
+    } catch (caught) {
+      setError(errorMessage(caught) || t('couldNotUploadMedia'))
     } finally {
       setBusy(false)
     }
@@ -53,10 +54,10 @@ export function MediaPage() {
     setBusy(true)
     setError(null)
     try {
-      await removeUpload(item.id)
+      await removeFromLibrary(item.id)
       if (preview?.id === item.id) setPreview(null)
-    } catch {
-      setError(t('couldNotUploadMedia'))
+    } catch (caught) {
+      setError(errorMessage(caught) || t('couldNotDeleteMedia'))
     } finally {
       setBusy(false)
     }
