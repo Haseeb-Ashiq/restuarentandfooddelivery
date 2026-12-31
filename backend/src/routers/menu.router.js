@@ -1,6 +1,7 @@
 const express = require('express');
 // const { register, getUsers, getUser, updateUser, deleteUser, login } = require('../controllers/user.controller');
 const { authMiddleware } = require('../middlewares/auth.middleware');
+const { requirePrivilege } = require('../middlewares/privilege.middleware');
 // const { addCatagory, getCatagories, getCatagory, deleteCatagory, updateCatagory } = require('../controllers/catagory.controller');
 // const upload = require('../middlewares/multer.middleware');
 const multer = require('multer')
@@ -26,9 +27,9 @@ const upload = multer({
 })
 menuRouter = express.Router();
 
-menuRouter.post('/add-menu', authMiddleware, upload.array('image'), addMenu);
+menuRouter.post('/add-menu', authMiddleware, requirePrivilege('menu', 'create'), upload.array('image'), addMenu);
 menuRouter.get('/get-menues', getMenues);
 menuRouter.get('/get-menu/:id', authMiddleware, getMenu);
-menuRouter.patch('/update-menu/:id', authMiddleware, upload.array('image'), updateMenu);
-menuRouter.delete('/delete-menu/:id', authMiddleware, deleteMenu);
+menuRouter.patch('/update-menu/:id', authMiddleware, requirePrivilege('menu', 'edit'), upload.array('image'), updateMenu);
+menuRouter.delete('/delete-menu/:id', authMiddleware, requirePrivilege('menu', 'delete'), deleteMenu);
 module.exports = menuRouter;

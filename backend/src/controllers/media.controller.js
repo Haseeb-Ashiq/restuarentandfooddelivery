@@ -1,5 +1,6 @@
 const mediaModels = require('../models/media.models');
-const userModels = require('../models/user.models');
+const { canReadMedia, hasPrivilege } = require('../utils/privileges');
+const { loadStaffById } = require('../services/privilege.service');
 const {
   rememberUploadedFiles,
   syncHouseMedia,
@@ -8,9 +9,9 @@ const {
 } = require('../services/media.service');
 
 async function houseMediaUser(req, res) {
-  const staff = await userModels.findById(req._user?._id).select('role').exec();
-  if (!staff || (staff.role !== 'admin' && staff.role !== 'manager')) {
-    res.status(403).json({ message: 'Only admin and manager can use media.' });
+  const staff = req._staff || await loadStaffById(req._user?._id);
+  if (!staff || !canReadMedia(staff)) {
+    res.status(403).json({ message: 'You do not have privilege for this action.' });
     return null;
   }
   return staff;
@@ -29,8 +30,10 @@ const getMedia = async (req, res) => {
 
 const uploadMedia = async (req, res) => {
   try {
-    const staff = await houseMediaUser(req, res);
-    if (!staff) return;
+    const staff = req._staff || await loadStaffById(req._user?._id);
+    if (!staff || !hasPrivilege(staff, 'media', 'create')) {
+      return res.status(403).json({ message: 'You do not have privilege for this action.' });
+    }
     const files = req.files || [];
     if (!files.length) return res.status(400).json({ message: 'Choose at least one image to upload.' });
     const media = await rememberUploadedFiles(files, staff._id, 'upload');
@@ -42,7 +45,10 @@ const uploadMedia = async (req, res) => {
 
 const deleteMedia = async (req, res) => {
   try {
-    if (!(await houseMediaUser(req, res))) return;
+    const staff = req._staff || await loadStaffById(req._user?._id);
+    if (!staff || !hasPrivilege(staff, 'media', 'delete')) {
+      return res.status(403).json({ message: 'You do not have privilege for this action.' });
+    }
     const media = await mediaModels.findById(req.params.id).exec();
     if (!media) return res.status(404).json({ message: 'Media not found.' });
     await detachMediaUrl(media.url);

@@ -1,5 +1,4 @@
 const settingsModels = require('../models/settings.models');
-const userModels = require('../models/user.models');
 const { emitSettingsEvent } = require('../utils/socket');
 
 const DEFAULTS = {
@@ -32,9 +31,11 @@ async function houseSettings() {
 }
 
 async function houseAdmin(req, res) {
-  const staff = await userModels.findById(req._user?._id).select('role').exec();
-  if (!staff || (staff.role !== 'admin' && staff.role !== 'manager')) {
-    res.status(403).json({ message: 'Only admin and manager can change settings.' });
+  const { loadStaffById } = require('../services/privilege.service');
+  const staff = req._staff || await loadStaffById(req._user?._id);
+  const { hasPrivilege } = require('../utils/privileges');
+  if (!staff || !hasPrivilege(staff, 'settings', 'edit')) {
+    res.status(403).json({ message: 'You do not have privilege for this action.' });
     return null;
   }
   return staff;

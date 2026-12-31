@@ -12,7 +12,7 @@ const userSchema = new mongoose.Schema({
   phone: { type: String, trim: true },
   image: { name: { type: String }, url: { type: String } },
   token:{type:String},
-  isActive: { type: Boolean, default: true }
+  isActive: { type: Boolean, default: true },
 }, { timestamps: true });
 
 module.exports = mongoose.model('User', userSchema);

@@ -1,6 +1,7 @@
 const express = require('express');
-const { register, getUsers, getUser, updateUser, deleteUser, login } = require('../controllers/user.controller');
+const { register, getUsers, getUser, updateUser, deleteUser, login, updatePrivileges } = require('../controllers/user.controller');
 const { authMiddleware } = require('../middlewares/auth.middleware');
+const { requirePrivilege } = require('../middlewares/privilege.middleware');
 const multer = require('multer');
 const fs = require('fs');
 const path = require('path');
@@ -24,10 +25,11 @@ const upload = multer({
 
 userRouter = express.Router();
 
-userRouter.post('/register', upload.single('image'), register);
+userRouter.post('/register', authMiddleware, requirePrivilege('team', 'create'), upload.single('image'), register);
 userRouter.post('/user-login', login);
 userRouter.get('/get-users', authMiddleware, getUsers);
 userRouter.get('/get-user/:id', authMiddleware, getUser);
-userRouter.patch('/update-user/:id', authMiddleware, upload.single('image'), updateUser);
-userRouter.delete('/delete-user/:id', authMiddleware, deleteUser);
+userRouter.patch('/update-user/:id', authMiddleware, requirePrivilege('team', 'edit'), upload.single('image'), updateUser);
+userRouter.patch('/update-privileges/:id', authMiddleware, updatePrivileges);
+userRouter.delete('/delete-user/:id', authMiddleware, requirePrivilege('team', 'delete'), deleteUser);
 module.exports = userRouter;

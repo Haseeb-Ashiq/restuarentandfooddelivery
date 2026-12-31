@@ -16,6 +16,12 @@ export type OrderStatus =
 
 export type TableStatus = 'available' | 'occupied' | 'reserved' | 'out_of_service'
 
+export type PrivilegeAction = 'view' | 'create' | 'edit' | 'delete'
+
+export type ModulePrivileges = Record<PrivilegeAction, boolean>
+
+export type UserPrivileges = Record<string, ModulePrivileges>
+
 export interface StaffUser {
   _id: string
   name: string
@@ -26,6 +32,7 @@ export interface StaffUser {
   isActive?: boolean
   token?: string
   createdAt?: string
+  privileges?: UserPrivileges
 }
 
 export interface Customer {

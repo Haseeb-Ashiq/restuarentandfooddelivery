@@ -14,6 +14,7 @@ import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { loadCatalog } from '../store/slices/catalogSlice'
 import { clearOrderError, submitOrder } from '../store/slices/ordersSlice'
 import { loadCustomers } from '../store/slices/peopleSlice'
+import { staffCan } from '../lib/privileges'
 import { useI18n } from '../i18n/LanguageContext'
 import type { MenuItem, OrderType, PaymentMethod } from '../types'
 import { alert, btn, control, empty, kicker, muted, title } from '../ui'
@@ -74,6 +75,8 @@ export function StaffTicketPage() {
   const { menus, categories, tables, status: catalogStatus } = useAppSelector((state) => state.catalog)
   const customers = useAppSelector((state) => state.people.customers)
   const { placing, error } = useAppSelector((state) => state.orders)
+  const staff = useAppSelector((state) => state.auth.staff)
+  const canCreate = staffCan(staff, 'ticket', 'create')
   const [lines, setLines] = useState<DraftLine[]>([])
   const [orderType, setOrderType] = useState<OrderType>('dine-in')
   const [table, setTable] = useState('')
@@ -433,7 +436,7 @@ export function StaffTicketPage() {
               <strong className="font-serif text-3xl font-medium">{money(total)}</strong>
             </div>
             {error && <p className={alert}>{error}</p>}
-            <button className={`${btn} w-full py-3`} disabled={placing || lines.length === 0 || (orderType === 'delivery' && (!paymentMethod || !customer))}>
+            <button className={`${btn} w-full py-3`} disabled={!canCreate || placing || lines.length === 0 || (orderType === 'delivery' && (!paymentMethod || !customer))}>
               <ButtonBusy busy={placing} idle={t('sendToKitchen')} busyLabel={t('sending')} />
             </button>
           </div>

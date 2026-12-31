@@ -14,6 +14,7 @@ import {
   removeCategory,
   saveCategory,
 } from '../store/slices/catalogSlice'
+import { staffCan } from '../lib/privileges'
 import { useI18n } from '../i18n/LanguageContext'
 import type { Category } from '../types'
 import { alert, btn, btnGhost, btnSmall, empty, grid, kicker, muted, panel, pill, sheet, stack, title } from '../ui'
@@ -136,15 +137,21 @@ function CategoryActions({
 }) {
   const { t } = useI18n()
   const dispatch = useAppDispatch()
+  const staff = useAppSelector((state) => state.auth.staff)
   const { saving, busyId } = useAppSelector((state) => state.catalog)
   const hidden = category.isActive === false
+  const canEdit = staffCan(staff, 'categories', 'edit')
+  const canDelete = staffCan(staff, 'categories', 'delete')
   const rowBusy = saving && busyId === category._id
 
   return (
     <div className="flex items-center gap-2">
+      {canEdit && (
       <IconButton label={t('editNamed', { name: category.name })} disabled={saving} onClick={() => onEdit(category)}>
         <PencilIcon />
       </IconButton>
+      )}
+      {canEdit && (
       <IconButton
         label={hidden ? t('showNamed', { name: category.name }) : t('hideNamed', { name: category.name })}
         busy={rowBusy}
@@ -153,6 +160,8 @@ function CategoryActions({
       >
         <EyeIcon off={hidden} />
       </IconButton>
+      )}
+      {canDelete && (
       <IconButton
         label={t('deleteNamed', { name: category.name })}
         danger
@@ -162,6 +171,7 @@ function CategoryActions({
       >
         <TrashIcon />
       </IconButton>
+      )}
     </div>
   )
 }
@@ -169,7 +179,9 @@ function CategoryActions({
 export function CategoriesPage() {
   const { t } = useI18n()
   const dispatch = useAppDispatch()
+  const staff = useAppSelector((state) => state.auth.staff)
   const { categories, saving, busyId, status, error } = useAppSelector((state) => state.catalog)
+  const canCreate = staffCan(staff, 'categories', 'create')
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState<Category | null>(null)
   const [view, setView] = useState<ViewMode>(readViewMode)
@@ -254,9 +266,11 @@ export function CategoriesPage() {
           <IconButton label={t('cardView')} active={view === 'cards'} onClick={() => changeView('cards')}>
             <CardsIcon />
           </IconButton>
+          {canCreate && (
           <button className={btn} disabled={saving} onClick={openAdd}>
             {t('addCategory')}
           </button>
+          )}
         </div>
       </div>
       {error && (

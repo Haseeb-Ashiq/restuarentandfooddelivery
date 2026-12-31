@@ -5,12 +5,17 @@ import { errorMessage } from '../api/client'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { PageSpinner } from '../components/Spinner'
 import { mediaUrl, when } from '../lib/format'
+import { staffCan } from '../lib/privileges'
+import { useAppSelector } from '../store/hooks'
 import { useI18n } from '../i18n/LanguageContext'
 import type { Design } from '../types'
 import { alert, btn, btnDanger, btnGhost, btnSmall, empty, grid, kicker, muted, panel, pill, stack, title } from '../ui'
 
 export function DesignStudioPage() {
   const { t } = useI18n()
+  const staff = useAppSelector((state) => state.auth.staff)
+  const canCreate = staffCan(staff, 'designs', 'create')
+  const canDelete = staffCan(staff, 'designs', 'delete')
   const [designs, setDesigns] = useState<Design[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -58,6 +63,7 @@ export function DesignStudioPage() {
           <h2 className={title}>{t('designStudio')}</h2>
           <p className={muted}>{t('designStudioLead')}</p>
         </div>
+        {canCreate && (
         <div className="flex flex-wrap gap-2">
           <Link className={btn} to="/staff/designs/new?kind=menu">
             {t('newMenuDesign')}
@@ -66,6 +72,7 @@ export function DesignStudioPage() {
             {t('newOfferDesign')}
           </Link>
         </div>
+        )}
       </div>
       {error && <p className={alert}>{error}</p>}
       {loading ? (
@@ -96,6 +103,7 @@ export function DesignStudioPage() {
                 <Link className={`${btnGhost} ${btnSmall}`} to={`/staff/designs/${design._id}`}>
                   {t('openDesign')}
                 </Link>
+                {canDelete && (
                 <button
                   className={btnDanger}
                   type="button"
@@ -104,6 +112,7 @@ export function DesignStudioPage() {
                 >
                   {t('delete')}
                 </button>
+                )}
               </div>
             </article>
           ))}

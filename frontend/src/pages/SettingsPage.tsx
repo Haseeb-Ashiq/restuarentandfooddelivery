@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { saveSettings } from '../api/restaurant'
+import { savePrivileges } from '../api/auth'
 import { errorMessage } from '../api/client'
 import { ImageSourceField } from '../components/MediaPicker'
 import { BusyOverlay, ButtonBusy, PageSpinner } from '../components/Spinner'
@@ -11,7 +12,7 @@ import {
   privilegeActions,
   privilegeModules,
   privilegesFor,
-  savePrivileges,
+  staffCan,
   type PrivilegeAction,
   type UserPrivileges,
 } from '../lib/privileges'
@@ -21,6 +22,7 @@ import { roleLabelKey, useI18n } from '../i18n/LanguageContext'
 import { useSettings } from '../settings/SettingsContext'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { loadUsers } from '../store/slices/peopleSlice'
+import { setStaff } from '../store/slices/authSlice'
 import type { HouseCurrency, HouseSettings, StaffUser } from '../types'
 import type { StaffArea } from '../lib/roles'
 import { alert, btn, btnGhost, btnSmall, chip, control, empty, kicker, muted, ok, panel, stack, title } from '../ui'
@@ -67,7 +69,8 @@ export function SettingsPage() {
   const staff = useAppSelector((state) => state.auth.staff)
   const users = useAppSelector((state) => state.people.users)
   const { settings, setSettings } = useSettings()
-  const allowed = staff?.role === 'admin' || staff?.role === 'manager'
+  const allowed = staffCan(staff, 'settings')
+  const canEdit = staffCan(staff, 'settings', 'edit')
   const [form, setForm] = useState<HouseSettings>(settings)
   const [logo, setLogo] = useState<PickedImage[]>([])
   const [saving, setSaving] = useState(false)
@@ -76,9 +79,11 @@ export function SettingsPage() {
   const [selectedUser, setSelectedUser] = useState('')
   const [privileges, setPrivileges] = useState<UserPrivileges>(defaultPrivileges())
   const [privilegeNote, setPrivilegeNote] = useState(false)
+  const [privilegeSaving, setPrivilegeSaving] = useState(false)
+  const privilegeTableRef = useRef<HTMLDivElement>(null)
 
   const staffUsers = useMemo(
-    () => users.filter((user) => user.role !== 'customer' && user._id !== staff?._id),
+    () => users.filter((user) => user.role !== 'customer'),
     [users, staff?._id],
   )
   const currentUser = staffUsers.find((user) => user._id === selectedUser) || staffUsers[0]
@@ -99,16 +104,21 @@ export function SettingsPage() {
   useEffect(() => {
     if (!currentUser) return
     setSelectedUser(currentUser._id)
-    setPrivileges(privilegesFor(currentUser._id, currentUser.role))
+    setPrivileges(privilegesFor(currentUser))
     setPrivilegeNote(false)
+    privilegeTableRef.current?.scrollTo({ left: 0 })
   }, [currentUser?._id, currentUser?.role])
 
   if (!allowed) {
-    return <p className={alert}>{t('onlyAdminManagerSettings')}</p>
+    return <p className={alert}>{t('privilegeDenied')}</p>
   }
 
   async function onSave(event: FormEvent) {
     event.preventDefault()
+    if (!canEdit) {
+      setError(t('privilegeDenied'))
+      return
+    }
     const name = form.name.trim()
     if (!name) {
       setError(t('enterRestaurantName'))
@@ -156,25 +166,43 @@ export function SettingsPage() {
   }
 
   function togglePrivilege(module: StaffArea, action: PrivilegeAction) {
-    setPrivileges((current) => ({
-      ...current,
-      [module]: {
+    if (!canEdit || currentUser?.role === 'admin') return
+    setPrivileges((current) => {
+      const next = {
         ...(current[module] || { view: false, create: false, edit: false, delete: false }),
         [action]: !current[module]?.[action],
-      },
-    }))
+      }
+      if (next.create || next.edit || next.delete) next.view = true
+      if (action === 'view' && !next.view) {
+        next.create = false
+        next.edit = false
+        next.delete = false
+      }
+      return { ...current, [module]: next }
+    })
     setPrivilegeNote(false)
   }
 
-  function onSavePrivileges() {
-    if (!currentUser) return
-    savePrivileges(currentUser._id, privileges)
-    setPrivilegeNote(true)
+  async function onSavePrivileges() {
+    if (!currentUser || !canEdit || currentUser.role === 'admin') return
+    setPrivilegeSaving(true)
+    setError(null)
+    try {
+      const updated = await savePrivileges(currentUser._id, privileges)
+      setPrivileges(privilegesFor(updated))
+      if (updated._id === staff?._id) dispatch(setStaff({ ...updated, token: staff.token }))
+      setPrivilegeNote(true)
+      void dispatch(loadUsers())
+    } catch (caught) {
+      setError(errorMessage(caught) || t('couldNotSavePrivileges'))
+    } finally {
+      setPrivilegeSaving(false)
+    }
   }
 
   function pickUser(user: StaffUser) {
     setSelectedUser(user._id)
-    setPrivileges(privilegesFor(user._id, user.role))
+    setPrivileges(privilegesFor(user))
     setPrivilegeNote(false)
   }
 
@@ -188,6 +216,7 @@ export function SettingsPage() {
       {error && <p className={alert}>{error}</p>}
       {saved && <p className={ok}>{t('settingsSaved')}</p>}
       <form className={`${panel} grid gap-4`} onSubmit={(event) => void onSave(event)}>
+        {!canEdit && <p className={alert}>{t('privilegeDenied')}</p>}
         <label className="grid gap-1 text-sm">
           <span className={muted}>{t('restaurantName')}</span>
           <input
@@ -273,16 +302,19 @@ export function SettingsPage() {
             />
           </label>
         </div>
+        {canEdit && (
         <button className={`${btn} justify-self-start`} disabled={saving}>
           <ButtonBusy busy={saving} idle={t('saveSettings')} busyLabel={t('saving')} />
         </button>
+        )}
       </form>
 
       <section className={`${panel} grid gap-4`}>
         <div>
           <h3 className="font-serif text-2xl font-medium">{t('privileges')}</h3>
           <p className={muted}>{t('privilegesLead')}</p>
-          <p className={`${muted} text-sm`}>{t('privilegesDesignNote')}</p>
+          <p className={`${muted} text-sm`}>{t('privilegesLiveNote')}</p>
+          {currentUser?.role === 'admin' && <p className={`${muted} text-sm`}>{t('adminFullAccess')}</p>}
         </div>
         {users.length === 0 ? (
           <PageSpinner label={t('loading')} />
@@ -303,11 +335,11 @@ export function SettingsPage() {
               ))}
             </div>
             {currentUser && (
-              <div className="overflow-x-auto">
+              <div ref={privilegeTableRef} className="overflow-x-auto">
                 <table className="w-full min-w-[36rem] border-collapse text-start text-sm">
                   <thead>
                     <tr>
-                      <th className="border-b border-line px-2 py-2 text-xs font-medium uppercase tracking-[0.08em] text-bark">{t('module')}</th>
+                      <th className="sticky start-0 z-10 border-b border-line bg-paper px-2 py-2 text-xs font-medium uppercase tracking-[0.08em] text-bark">{t('module')}</th>
                       {privilegeActions.map((action) => (
                         <th key={action} className="border-b border-line px-2 py-2 text-center text-xs font-medium uppercase tracking-[0.08em] text-bark">
                           {actionLabel(action, t)}
@@ -318,13 +350,14 @@ export function SettingsPage() {
                   <tbody>
                     {privilegeModules.map((module) => (
                       <tr key={module}>
-                        <td className="border-b border-line px-2 py-2">{moduleLabel(module, t)}</td>
+                        <td className="sticky start-0 z-10 border-b border-line bg-paper px-2 py-2">{moduleLabel(module, t)}</td>
                         {privilegeActions.map((action) => (
                           <td key={action} className="border-b border-line px-2 py-2 text-center">
                             <input
                               type="checkbox"
                               className="size-4 accent-ember"
                               checked={Boolean(privileges[module]?.[action])}
+                              disabled={!canEdit || currentUser?.role === 'admin'}
                               onChange={() => togglePrivilege(module, action)}
                               aria-label={`${moduleLabel(module, t)} ${actionLabel(action, t)}`}
                             />
@@ -337,9 +370,11 @@ export function SettingsPage() {
               </div>
             )}
             {privilegeNote && <p className={ok}>{t('privilegesSaved')}</p>}
-            <button type="button" className={`${btn} justify-self-start`} onClick={onSavePrivileges} disabled={!currentUser}>
-              {t('savePrivileges')}
+            {canEdit && currentUser?.role !== 'admin' && (
+            <button type="button" className={`${btn} justify-self-start`} onClick={() => void onSavePrivileges()} disabled={!currentUser || privilegeSaving}>
+              {privilegeSaving ? t('saving') : t('savePrivileges')}
             </button>
+            )}
           </>
         )}
       </section>

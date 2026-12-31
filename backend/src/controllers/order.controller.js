@@ -4,6 +4,8 @@ const userModels = require("../models/user.models");
 const redisClient = require("../utils/redis");
 const { runOrderJob } = require("../queues/order.queue");
 const { serializeOrder, canDeliveryBoySee, riderHasActiveRun } = require("../services/order.service");
+const { hasPrivilege } = require("../utils/privileges");
+const { loadStaffById } = require("../services/privilege.service");
 
 const ORDER_STATUSES = ['pending', 'preparing', 'ready', 'served', 'dispatch', 'delivered', 'completed', 'cancelled'];
 const ORDER_TYPES = ['dine-in', 'takeaway', 'delivery'];
@@ -233,9 +235,9 @@ function localBounds(tzOffset) {
 
 const getSalesStats = async (req, res) => {
     try {
-        const staff = await userModels.findById(req._user?._id).select('role').exec();
-        if (!staff || staff.role !== 'admin') {
-            return res.status(403).json({ message: 'Only admin can view sales charts.' });
+        const staff = await loadStaffById(req._user?._id);
+        if (!staff || !hasPrivilege(staff, 'reports', 'view')) {
+            return res.status(403).json({ message: 'You do not have privilege for this action.' });
         }
 
         const tzOffset = Number.parseInt(req.query.tzOffset, 10);
@@ -387,9 +389,9 @@ function monthLabel(year, month) {
 
 const getSalesReport = async (req, res) => {
     try {
-        const staff = await userModels.findById(req._user?._id).select('role').exec();
-        if (!staff || staff.role !== 'admin') {
-            return res.status(403).json({ message: 'Only admin can generate reports.' });
+        const staff = await loadStaffById(req._user?._id);
+        if (!staff || !hasPrivilege(staff, 'reports', 'view')) {
+            return res.status(403).json({ message: 'You do not have privilege for this action.' });
         }
 
         const from = parseDay(req.query.from);

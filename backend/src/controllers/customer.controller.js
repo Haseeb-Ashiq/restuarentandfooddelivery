@@ -1,15 +1,16 @@
 const customerModels = require("../models/customer.models");
 const customerMessageModels = require("../models/customerMessage.models");
-const userModels = require("../models/user.models");
 const bcrypt = require('bcryptjs');
 const { JwtSign } = require("../utils/util");
 const { emitMessageEvent } = require("../utils/socket");
 const { enqueueWelcomeEmail } = require("../queues/email.queue");
+const { hasPrivilege } = require("../utils/privileges");
+const { loadStaffById } = require("../services/privilege.service");
 
 async function houseStaff(req, res) {
-    const staff = await userModels.findById(req._user?._id).select('name role').exec();
-    if (!staff || (staff.role !== 'admin' && staff.role !== 'manager')) {
-        res.status(403).json({ message: 'Only admin and manager can use guest messages.' });
+    const staff = req._staff || await loadStaffById(req._user?._id);
+    if (!staff || !hasPrivilege(staff, 'messages', 'view')) {
+        res.status(403).json({ message: 'You do not have privilege for this action.' });
         return null;
     }
     return staff;
@@ -92,9 +93,9 @@ const getCustomers = async (req, res) => {
 
 const getStaffCustomer = async (req, res) => {
     try {
-        const staff = await userModels.findById(req._user?._id).select('role').exec();
-        if (!staff || (staff.role !== 'admin' && staff.role !== 'manager')) {
-            return res.status(403).json({ message: 'Only admin and manager can open a guest profile.' })
+        const staff = req._staff || await loadStaffById(req._user?._id);
+        if (!staff || !hasPrivilege(staff, 'guests', 'view')) {
+            return res.status(403).json({ message: 'You do not have privilege for this action.' })
         }
         const customer = await customerModels.findById(req.params.id).select('-password -token').exec()
         if (!customer) return res.status(404).json({ message: 'Guest not found.' })
@@ -237,6 +238,9 @@ const replyStaffCustomerMessage = async (req, res) => {
     try {
         const staff = await houseStaff(req, res);
         if (!staff) return;
+        if (!hasPrivilege(staff, 'messages', 'create')) {
+            return res.status(403).json({ message: 'You do not have privilege for this action.' });
+        }
         const body = typeof req.body.body === 'string' ? req.body.body.trim() : '';
         if (!body) return res.status(400).json({ message: 'Write a reply before sending.' })
         const customer = await customerModels.findById(req.params.customerId).select('_id').exec();

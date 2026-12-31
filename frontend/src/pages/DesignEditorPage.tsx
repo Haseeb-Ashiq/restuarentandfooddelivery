@@ -22,6 +22,7 @@ import {
 } from '../lib/designCanvas'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { loadCatalog } from '../store/slices/catalogSlice'
+import { staffCan } from '../lib/privileges'
 import { useI18n } from '../i18n/LanguageContext'
 import type { MessageKey } from '../i18n/messages'
 import { alert, btn, btnGhost, btnSmall, control, kicker, muted } from '../ui'
@@ -88,6 +89,7 @@ export function DesignEditorPage() {
   const navigate = useNavigate()
   const dispatch = useAppDispatch()
   const menus = useAppSelector((state) => state.catalog.menus)
+  const staff = useAppSelector((state) => state.auth.staff)
   const canvasEl = useRef<HTMLCanvasElement>(null)
   const stageRef = useRef<HTMLElement>(null)
   const fabricRef = useRef<Canvas | null>(null)
@@ -103,6 +105,7 @@ export function DesignEditorPage() {
   const [width, setWidth] = useState(sizeForKind(params.get('kind') === 'offer' ? 'offer' : 'menu').width)
   const [height, setHeight] = useState(sizeForKind(params.get('kind') === 'offer' ? 'offer' : 'menu').height)
   const [designId, setDesignId] = useState(id && id !== 'new' ? id : '')
+  const canSave = staffCan(staff, 'designs', designId ? 'edit' : 'create')
   const [selected, setSelected] = useState<SelectedState | null>(null)
   const [background, setBackground] = useState(blankBackground(params.get('kind') === 'offer' ? 'offer' : 'menu'))
   const [menuId, setMenuId] = useState('')
@@ -548,9 +551,11 @@ export function DesignEditorPage() {
           <button className={toolBtn} type="button" onClick={() => void redo()}>{t('redo')}</button>
           <button className={toolBtn} type="button" onClick={() => setPendingDelete('canvas')}>{t('clearCanvas')}</button>
           <button className={toolBtn} type="button" onClick={() => void download()}>{t('downloadPng')}</button>
+          {canSave && (
           <button className={`${btn} shrink-0 whitespace-nowrap`} type="button" disabled={saving} onClick={() => void persist()}>
             {saving ? t('saving') : t('saveDesign')}
           </button>
+          )}
           <Link className={`${btnGhost} ${btnSmall} shrink-0 whitespace-nowrap`} to="/staff/designs">
             {t('backToDesigns')}
           </Link>

@@ -90,6 +90,11 @@ const authSlice = createSlice({
       state.customer = null
       localStorage.removeItem(CUSTOMER_KEY)
     },
+    setStaff(state, action: { payload: StaffUser }) {
+      const token = action.payload.token ?? state.staff?.token
+      state.staff = { ...action.payload, token }
+      localStorage.setItem(STAFF_KEY, JSON.stringify(state.staff))
+    },
     setCustomer(state, action: { payload: Customer }) {
       const token = action.payload.token ?? state.customer?.token
       state.customer = { ...action.payload, token }
@@ -130,5 +135,5 @@ const authSlice = createSlice({
   },
 })
 
-export const { logoutStaff, logoutCustomer, clearAuthError, setCustomer } = authSlice.actions
+export const { logoutStaff, logoutCustomer, clearAuthError, setCustomer, setStaff } = authSlice.actions
 export default authSlice.reducer

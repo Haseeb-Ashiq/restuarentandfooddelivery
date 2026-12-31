@@ -6,6 +6,8 @@ import { PageSpinner } from '../components/Spinner'
 import { removeFromLibrary, uploadToLibrary, useMediaLibrary } from '../lib/useMediaLibrary'
 import { mediaUrl, when } from '../lib/format'
 import { type LibraryItem, type MediaSource } from '../lib/mediaLibrary'
+import { staffCan } from '../lib/privileges'
+import { useAppSelector } from '../store/hooks'
 import { useI18n } from '../i18n/LanguageContext'
 import { alert, btn, btnDanger, chip, control, empty, grid, kicker, muted, panel, pill, stack, title } from '../ui'
 
@@ -20,7 +22,10 @@ function sourceLabel(source: MediaSource, t: ReturnType<typeof useI18n>['t']) {
 
 export function MediaPage() {
   const { t } = useI18n()
+  const staff = useAppSelector((state) => state.auth.staff)
   const { items, loading } = useMediaLibrary()
+  const canCreate = staffCan(staff, 'media', 'create')
+  const canDelete = staffCan(staff, 'media', 'delete')
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<Filter>('all')
   const [preview, setPreview] = useState<LibraryItem | null>(null)
@@ -74,10 +79,12 @@ export function MediaPage() {
           <h2 className={title}>{t('media')}</h2>
           <p className={muted}>{t('mediaLead')}</p>
         </div>
+        {canCreate && (
         <label className={`${btn} ${busy ? 'pointer-events-none opacity-60' : ''}`}>
           {t('uploadMedia')}
           <input className="sr-only" type="file" accept="image/*" multiple disabled={busy} onChange={(event) => void onUpload(event)} />
         </label>
+        )}
       </div>
       {error && <p className={alert}>{error}</p>}
       <div className={`${panel} grid gap-3`}>
@@ -103,9 +110,11 @@ export function MediaPage() {
             <strong>{preview.name}</strong>
             <span className={pill(preview.source === 'design' ? 'reserved' : 'available')}>{sourceLabel(preview.source, t)}</span>
             {preview.createdAt && <p className={muted}>{when(preview.createdAt)}</p>}
+            {canDelete && (
             <button className={`${btnDanger} w-fit`} type="button" disabled={busy} onClick={() => setPendingDelete(preview)}>
               {t('delete')}
             </button>
+            )}
           </div>
         </div>
       )}
@@ -126,9 +135,11 @@ export function MediaPage() {
                 <strong className="truncate">{item.name}</strong>
                 <span className={pill(item.source === 'design' ? 'reserved' : 'available')}>{sourceLabel(item.source, t)}</span>
               </div>
+              {canDelete && (
               <button className={`${btnDanger} w-fit`} type="button" disabled={busy} onClick={() => setPendingDelete(item)}>
                 {t('delete')}
               </button>
+              )}
             </article>
           ))}
         </div>

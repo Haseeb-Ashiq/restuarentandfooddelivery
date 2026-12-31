@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const multer = require('multer');
 const { authMiddleware } = require('../middlewares/auth.middleware');
+const { requirePrivilege } = require('../middlewares/privilege.middleware');
 const { getDesigns, getDesign, addDesign, updateDesign, deleteDesign } = require('../controllers/design.controller');
 
 const uploadDir = path.join(__dirname, '../uploads');
@@ -24,10 +25,10 @@ const upload = multer({
 
 const designRouter = express.Router();
 
-designRouter.get('/get-designs', authMiddleware, getDesigns);
-designRouter.get('/get-design/:id', authMiddleware, getDesign);
-designRouter.post('/add-design', authMiddleware, upload.single('preview'), addDesign);
-designRouter.patch('/update-design/:id', authMiddleware, upload.single('preview'), updateDesign);
-designRouter.delete('/delete-design/:id', authMiddleware, deleteDesign);
+designRouter.get('/get-designs', authMiddleware, requirePrivilege('designs', 'view'), getDesigns);
+designRouter.get('/get-design/:id', authMiddleware, requirePrivilege('designs', 'view'), getDesign);
+designRouter.post('/add-design', authMiddleware, requirePrivilege('designs', 'create'), upload.single('preview'), addDesign);
+designRouter.patch('/update-design/:id', authMiddleware, requirePrivilege('designs', 'edit'), upload.single('preview'), updateDesign);
+designRouter.delete('/delete-design/:id', authMiddleware, requirePrivilege('designs', 'delete'), deleteDesign);
 
 module.exports = designRouter;

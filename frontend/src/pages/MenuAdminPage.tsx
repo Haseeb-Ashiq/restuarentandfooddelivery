@@ -22,6 +22,7 @@ import {
 } from '../lib/menuPrice'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { createMenu, loadCatalog, removeMenu, saveMenu } from '../store/slices/catalogSlice'
+import { staffCan } from '../lib/privileges'
 import { useI18n } from '../i18n/LanguageContext'
 import type { MenuItem } from '../types'
 import { alert, btn, btnGhost, btnSmall, chip, control, empty, grid, kicker, muted, panel, pill, sheet, stack, title } from '../ui'
@@ -163,15 +164,21 @@ function MenuActions({
 }) {
   const { t } = useI18n()
   const dispatch = useAppDispatch()
+  const staff = useAppSelector((state) => state.auth.staff)
   const { saving, busyId } = useAppSelector((state) => state.catalog)
   const unavailable = item.isAvailable === false
+  const canEdit = staffCan(staff, 'menu', 'edit')
+  const canDelete = staffCan(staff, 'menu', 'delete')
   const rowBusy = saving && busyId === item._id
 
   return (
     <div className="flex items-center gap-2">
+      {canEdit && (
       <IconButton label={t('editNamed', { name: item.name })} disabled={saving} onClick={() => onEdit(item)}>
         <PencilIcon />
       </IconButton>
+      )}
+      {canEdit && (
       <IconButton
         label={unavailable ? t('markAvailableNamed', { name: item.name }) : t('markUnavailableNamed', { name: item.name })}
         busy={rowBusy}
@@ -180,6 +187,8 @@ function MenuActions({
       >
         <EyeIcon off={unavailable} />
       </IconButton>
+      )}
+      {canEdit && (
       <IconButton
         label={item.isFeatured ? t('unfeatureNamed', { name: item.name }) : t('featureNamed', { name: item.name })}
         active={item.isFeatured}
@@ -189,6 +198,8 @@ function MenuActions({
       >
         <StarIcon filled={item.isFeatured} />
       </IconButton>
+      )}
+      {canDelete && (
       <IconButton
         label={t('deleteNamed', { name: item.name })}
         danger
@@ -198,6 +209,7 @@ function MenuActions({
       >
         <TrashIcon />
       </IconButton>
+      )}
     </div>
   )
 }
@@ -205,7 +217,9 @@ function MenuActions({
 export function MenuAdminPage() {
   const { t } = useI18n()
   const dispatch = useAppDispatch()
+  const staff = useAppSelector((state) => state.auth.staff)
   const { menus, categories, saving, busyId, status, error } = useAppSelector((state) => state.catalog)
+  const canCreate = staffCan(staff, 'menu', 'create')
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState<MenuItem | null>(null)
   const [view, setView] = useState<ViewMode>(readViewMode)
@@ -369,12 +383,16 @@ export function MenuAdminPage() {
           <IconButton label={t('cardView')} active={view === 'cards'} onClick={() => changeView('cards')}>
             <CardsIcon />
           </IconButton>
+          {staffCan(staff, 'designs') && (
           <Link className={`${btnGhost} ${btnSmall}`} to="/staff/designs">
             {t('designStudio')}
           </Link>
+          )}
+          {canCreate && (
           <button className={btn} disabled={saving} onClick={openAdd}>
             {t('addMenu')}
           </button>
+          )}
         </div>
       </div>
       {error && <p className={alert}>{error}</p>}

@@ -23,6 +23,7 @@ import {
 import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { loadCatalog } from '../store/slices/catalogSlice'
 import { claimDelivery, confirmDeliveryOtp, confirmOrderStatus } from '../store/slices/ordersSlice'
+import { staffCan } from '../lib/privileges'
 import { orderTypeLabel, statusLabel, useI18n } from '../i18n/LanguageContext'
 import type { Order, OrderStatus } from '../types'
 import { alert, btn, btnGhost, btnSmall, empty, kicker, muted, panel, pill, stack, title } from '../ui'
@@ -258,7 +259,7 @@ export function StaffOrderDetailsPage() {
                   </button>
                 )}
               </div>
-            ) : (
+            ) : staffCan(staff, 'orders', 'edit') ? (
               <label className="grid max-w-xs gap-1 text-sm">
                 <span className={muted}>{t('status')}</span>
                 <div className="flex items-center gap-2">
@@ -279,7 +280,7 @@ export function StaffOrderDetailsPage() {
                   {busyId === order._id && <Spinner size="sm" />}
                 </div>
               </label>
-            )}
+            ) : null}
           </article>
           {order.orderType === 'delivery' && order.status !== 'cancelled' && (
             <div className="print:hidden">

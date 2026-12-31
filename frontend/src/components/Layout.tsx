@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { canAccess } from '../lib/roles'
+import { staffCan } from '../lib/privileges'
+import { fetchUser } from '../api/auth'
 import { isStaffSessionActive } from '../lib/session'
 import type { StaffArea } from '../lib/roles'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { mediaUrl } from '../lib/format'
 import { unreadGuestNotes } from '../lib/guestNotes'
 import { guestPaths } from '../lib/guestPaths'
-import { logoutCustomer, logoutStaff } from '../store/slices/authSlice'
+import { logoutCustomer, logoutStaff, setStaff } from '../store/slices/authSlice'
 import { Logo } from './Logo'
 import { LanguageSwitcher } from './LanguageSwitcher'
 import { roleLabelKey, useI18n } from '../i18n/LanguageContext'
@@ -221,14 +222,32 @@ export function StaffLayout() {
     ['/staff/messages', t('message'), 'messages'],
     ['/staff/reports', t('reports'), 'reports'],
   ]
-  const visible = links.filter(([, , area]) => canAccess(staff?.role, area))
-  const showSettings = canAccess(staff?.role, 'settings')
+  const visible = links.filter(([, , area]) => staffCan(staff, area))
+  const showSettings = staffCan(staff, 'settings')
   const labelsVisible = desktop ? !collapsed : true
   const sidebarOpen = desktop ? !collapsed : mobileOpen
 
   useEffect(() => {
     setMobileOpen(false)
   }, [location.pathname])
+
+  useEffect(() => {
+    if (!staff?._id || !staff.token) return
+    let cancelled = false
+    const refresh = () => {
+      void fetchUser(staff._id)
+        .then((user) => {
+          if (!cancelled) dispatch(setStaff({ ...user, token: staff.token }))
+        })
+        .catch(() => undefined)
+    }
+    refresh()
+    window.addEventListener('focus', refresh)
+    return () => {
+      cancelled = true
+      window.removeEventListener('focus', refresh)
+    }
+  }, [dispatch, staff?._id, staff?.token])
 
   useEffect(() => {
     const media = window.matchMedia('(min-width: 1024px)')
@@ -586,7 +605,7 @@ export function RequireStaff({ children }: { children: ReactNode }) {
 
 export function RequireArea({ area, children }: { area: StaffArea; children: ReactNode }) {
   const staff = useAppSelector((state) => state.auth.staff)
-  if (!canAccess(staff?.role, area)) return <Navigate to="/staff" replace />
+  if (!staffCan(staff, area)) return <Navigate to="/staff" replace />
   return children
 }
 

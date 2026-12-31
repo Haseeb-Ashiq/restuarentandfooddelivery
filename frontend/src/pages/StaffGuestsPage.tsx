@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { BusyOverlay, PageSpinner, Spinner } from '../components/Spinner'
 import { mediaUrl } from '../lib/format'
-import { canAccess } from '../lib/roles'
+import { staffCan } from '../lib/privileges'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { clearPeopleError, loadCustomers, removeCustomer } from '../store/slices/peopleSlice'
 import { useI18n } from '../i18n/LanguageContext'
@@ -110,7 +110,7 @@ function GuestPhoto({ customer, className }: { customer: Customer; className: st
 
 function GuestName({ customer }: { customer: Customer }) {
   const staff = useAppSelector((state) => state.auth.staff)
-  if (!canAccess(staff?.role, 'guestProfiles')) return <strong>{customer.name}</strong>
+  if (!staffCan(staff, 'guestProfiles')) return <strong>{customer.name}</strong>
   return (
     <Link to={`/staff/customers/${customer._id}`}>
       <strong>{customer.name}</strong>
@@ -123,7 +123,8 @@ function GuestActions({ customer, onDelete }: { customer: Customer; onDelete: (c
   const staff = useAppSelector((state) => state.auth.staff)
   const { saving, busyId } = useAppSelector((state) => state.people)
   const rowBusy = saving && busyId === customer._id
-  const canOpenProfile = canAccess(staff?.role, 'guestProfiles')
+  const canOpenProfile = staffCan(staff, 'guestProfiles')
+  const canDelete = staffCan(staff, 'guests', 'delete')
 
   return (
     <div className="flex items-center gap-2">
@@ -137,6 +138,7 @@ function GuestActions({ customer, onDelete }: { customer: Customer; onDelete: (c
           <ProfileIcon />
         </Link>
       )}
+      {canDelete && (
       <IconButton
         label={t('deleteNamed', { name: customer.name })}
         danger
@@ -146,6 +148,7 @@ function GuestActions({ customer, onDelete }: { customer: Customer; onDelete: (c
       >
         <TrashIcon />
       </IconButton>
+      )}
     </div>
   )
 }

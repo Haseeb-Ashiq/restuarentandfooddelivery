@@ -1,8 +1,8 @@
+import type { PrivilegeAction, StaffRole, StaffUser, UserPrivileges } from '../types'
 import type { StaffArea } from './roles'
-import type { StaffRole } from '../types'
+import { canAccess } from './roles'
 
 export const privilegeActions = ['view', 'create', 'edit', 'delete'] as const
-export type PrivilegeAction = (typeof privilegeActions)[number]
 
 export const privilegeModules: StaffArea[] = [
   'dashboard',
@@ -20,18 +20,13 @@ export const privilegeModules: StaffArea[] = [
   'settings',
 ]
 
-export type ModulePrivileges = Record<PrivilegeAction, boolean>
-export type UserPrivileges = Record<string, ModulePrivileges>
-export type PrivilegeStore = Record<string, UserPrivileges>
+export type { PrivilegeAction, UserPrivileges }
 
-const STORAGE_KEY = 'rf_privileges'
-
-function emptyModule(): ModulePrivileges {
+function emptyModule() {
   return { view: false, create: false, edit: false, delete: false }
 }
 
 export function defaultPrivileges(role?: StaffRole): UserPrivileges {
-  const manage = role === 'admin' || role === 'manager'
   const next: UserPrivileges = {}
   for (const module of privilegeModules) {
     const flags = emptyModule()
@@ -57,41 +52,39 @@ export function defaultPrivileges(role?: StaffRole): UserPrivileges {
       flags.view = module === 'dashboard' || module === 'orders'
       flags.edit = module === 'orders'
     }
-    if (!manage && module === 'settings') {
-      flags.view = false
-      flags.create = false
-      flags.edit = false
-      flags.delete = false
-    }
     next[module] = flags
   }
   return next
 }
 
-export function readPrivilegeStore(): PrivilegeStore {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return {}
-    const parsed = JSON.parse(raw) as PrivilegeStore
-    return parsed && typeof parsed === 'object' ? parsed : {}
-  } catch {
-    return {}
-  }
-}
-
-export function privilegesFor(userId: string, role?: StaffRole): UserPrivileges {
-  const stored = readPrivilegeStore()[userId]
+export function normalizePrivileges(raw: UserPrivileges | undefined, role?: StaffRole): UserPrivileges {
   const fallback = defaultPrivileges(role)
-  if (!stored) return fallback
-  const next: UserPrivileges = { ...fallback }
+  const next: UserPrivileges = {}
   for (const module of privilegeModules) {
-    next[module] = { ...fallback[module], ...(stored[module] || {}) }
+    const incoming = raw?.[module]
+    const flags = { ...fallback[module], ...(incoming || {}) }
+    if (flags.create || flags.edit || flags.delete) flags.view = true
+    next[module] = flags
   }
   return next
 }
 
-export function savePrivileges(userId: string, privileges: UserPrivileges) {
-  const store = readPrivilegeStore()
-  store[userId] = privileges
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(store))
+export function privilegesFor(user: Pick<StaffUser, 'role' | 'privileges'> | undefined): UserPrivileges {
+  if (!user) return defaultPrivileges()
+  if (user.role === 'admin') return defaultPrivileges('admin')
+  return normalizePrivileges(user.privileges, user.role)
+}
+
+export function staffCan(
+  staff: Pick<StaffUser, 'role' | 'privileges'> | null | undefined,
+  area: StaffArea,
+  action: PrivilegeAction = 'view',
+) {
+  if (!staff) return false
+  if (staff.role === 'admin') return true
+  const module = area === 'guestProfiles' ? 'guests' : area
+  const privileges = privilegesFor(staff)
+  if (privileges[module]?.[action]) return true
+  if (!staff.privileges && action === 'view') return canAccess(staff.role, area)
+  return false
 }

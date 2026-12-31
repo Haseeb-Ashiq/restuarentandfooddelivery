@@ -8,6 +8,7 @@ import { BusyOverlay, ButtonBusy, PageSpinner } from '../components/Spinner'
 import { mediaUrl, when } from '../lib/format'
 import { socket } from '../lib/socket'
 import { useAppSelector } from '../store/hooks'
+import { staffCan } from '../lib/privileges'
 import { roleLabelKey, useI18n } from '../i18n/LanguageContext'
 import type { Customer, GuestMessage, GuestMessageThread } from '../types'
 import { alert, btn, chatBox, chatBubble, chatMeta, chatScroll, empty, kicker, muted, panel, stack, title } from '../ui'
@@ -27,7 +28,7 @@ function GuestFace({ name, url }: { name?: string; url?: string }) {
 export function StaffMessagesPage() {
   const { t } = useI18n()
   const staff = useAppSelector((state) => state.auth.staff)
-  const canReply = staff?.role === 'admin' || staff?.role === 'manager'
+  const canReply = staffCan(staff, 'messages', 'create')
   const [params] = useSearchParams()
   const requestedGuest = params.get('guest')
   const [threads, setThreads] = useState<GuestMessageThread[]>([])

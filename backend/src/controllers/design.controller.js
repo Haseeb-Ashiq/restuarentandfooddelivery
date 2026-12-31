@@ -1,11 +1,12 @@
 const designModels = require('../models/design.models');
-const userModels = require('../models/user.models');
+const { hasPrivilege } = require('../utils/privileges');
+const { loadStaffById } = require('../services/privilege.service');
 const { rememberUploadedFiles, deleteUnusedMedia } = require('../services/media.service');
 
 async function houseDesigner(req, res) {
-    const staff = await userModels.findById(req._user?._id).select('name role').exec();
-    if (!staff || (staff.role !== 'admin' && staff.role !== 'manager')) {
-        res.status(403).json({ message: 'Only admin and manager can use the design studio.' });
+    const staff = req._staff || await loadStaffById(req._user?._id);
+    if (!staff || !hasPrivilege(staff, 'designs', 'view')) {
+        res.status(403).json({ message: 'You do not have privilege for this action.' });
         return null;
     }
     return staff;

@@ -36,6 +36,11 @@ export async function fetchUsers() {
   return data.data.users as StaffUser[]
 }
 
+export async function savePrivileges(id: string, privileges: StaffUser['privileges']) {
+  const { data } = await api.patch(`/api/v1/user/update-privileges/${id}`, { privileges })
+  return data.data.user as StaffUser
+}
+
 export async function fetchUser(id: string) {
   const { data } = await api.get(`/api/v1/user/get-user/${id}`)
   const user = withoutSecrets(data.data.user as StaffUser & { password?: string; token?: string })

@@ -5,7 +5,7 @@ import { applyLiveTable, loadCatalog, removeLiveTable } from '../store/slices/ca
 import { applyLiveOrder, rememberLiveOrder, removeLiveOrder } from '../store/slices/ordersSlice'
 import { pushGuestOrderNote } from '../lib/guestNotes'
 import { playMessageTone, unlockMessageTone } from '../lib/messageTone'
-import { canAccess } from '../lib/roles'
+import { staffCan } from '../lib/privileges'
 import { canDeliveryBoySee, riderHasActiveRun } from '../lib/orderFlow'
 import type { DiningTable, GuestMessage, Order } from '../types'
 
@@ -43,7 +43,7 @@ export function OrderLive() {
       if (!message?._id) return
       const customerId = typeof message.customer === 'string' ? message.customer : String(message.customer)
       const guestReceived = Boolean(customer?._id && customer._id === customerId && message.from === 'house')
-      const houseReceived = Boolean(staff?.token && canAccess(staff.role, 'messages') && message.from === 'guest')
+      const houseReceived = Boolean(staff?.token && staffCan(staff, 'messages') && message.from === 'guest')
       if (guestReceived || houseReceived) playMessageTone()
     }
 
@@ -58,7 +58,7 @@ export function OrderLive() {
     const join = () => {
       if (staff?.token) socket.emit('join:staff')
       if (staff?.token && staff.role === 'deliveryboy') socket.emit('join:delivery')
-      if (staff?.token && canAccess(staff.role, 'messages')) socket.emit('join:house')
+      if (staff?.token && staffCan(staff, 'messages')) socket.emit('join:house')
       if (customer?._id) socket.emit('join:customer', customer._id)
       if (lastPlaced?._id) socket.emit('join:order', lastPlaced._id)
     }

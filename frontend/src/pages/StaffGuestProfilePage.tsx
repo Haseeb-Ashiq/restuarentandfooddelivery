@@ -8,7 +8,7 @@ import { OrderItems } from '../components/OrderItems'
 import { BusyOverlay, PageSpinner } from '../components/Spinner'
 import { displayOrderNumber, formatAddress, mediaUrl, money, refName, when } from '../lib/format'
 import { dishReviews, reviewCustomerId, reviewRating } from '../lib/reviews'
-import { canAccess } from '../lib/roles'
+import { staffCan } from '../lib/privileges'
 import { normalizeStatus } from '../lib/orderFlow'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { loadCatalog } from '../store/slices/catalogSlice'
@@ -199,14 +199,16 @@ export function StaffGuestProfilePage() {
               </div>
             </dl>
             <div className="flex flex-wrap gap-2">
-              {canAccess(staff?.role, 'messages') && (
+              {staffCan(staff, 'messages') && (
                 <Link className={`${btnGhost} ${btnSmall}`} to={`/staff/messages?guest=${customer._id}`}>
                   {t('openGuestMessages')}
                 </Link>
               )}
+              {staffCan(staff, 'guests', 'delete') && (
               <button className={btnDanger} type="button" disabled={saving} onClick={() => setConfirmDelete(true)}>
                 {t('delete')}
               </button>
+              )}
             </div>
           </article>
 
@@ -230,7 +232,7 @@ export function StaffGuestProfilePage() {
                     <div className="flex flex-wrap items-center gap-3">
                       <span className={pill(normalizeStatus(order))}>{statusLabel(t, normalizeStatus(order))}</span>
                       <strong>{money(order.subtotal)}</strong>
-                      {canAccess(staff?.role, 'orders') && (
+                      {staffCan(staff, 'orders') && (
                         <Link to={`/staff/orders/${order._id}`}>{t('view')}</Link>
                       )}
                     </div>

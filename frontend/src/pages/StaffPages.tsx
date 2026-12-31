@@ -18,7 +18,7 @@ import {
   saveTable,
 } from '../store/slices/catalogSlice'
 import { claimDelivery, confirmOrderStatus, loadOrders } from '../store/slices/ordersSlice'
-import { canAccess } from '../lib/roles'
+import { staffCan } from '../lib/privileges'
 import { isStaffSessionActive } from '../lib/session'
 import { canDeliveryBoySee, isAssignedRider, isDeliveryOffer, normalizeStatus, riderHasActiveRun, riderStatusOptions, statusesFor } from '../lib/orderFlow'
 import { orderTypeLabel, roleCopyKey, roleLabelKey, statusLabel, useI18n } from '../i18n/LanguageContext'
@@ -120,25 +120,25 @@ export function DashboardPage() {
       ) : (
         <>
       <div className={stats}>
-        {canAccess(role, 'menu') && (
+        {staffCan(staff, 'menu') && (
           <div className={panel}><span className={muted}>{t('dishes')}</span><b className="block font-serif text-4xl font-medium">{menus.length}</b></div>
         )}
-        {canAccess(role, 'categories') && (
+        {staffCan(staff, 'categories') && (
           <div className={panel}><span className={muted}>{t('categories')}</span><b className="block font-serif text-4xl font-medium">{categories.length}</b></div>
         )}
-        {canAccess(role, 'tables') && (
+        {staffCan(staff, 'tables') && (
           <div className={panel}><span className={muted}>{t('openTables')}</span><b className="block font-serif text-4xl font-medium">{open}</b></div>
         )}
         <div className={panel}><span className={muted}>{t('recentTickets')}</span><b className="block font-serif text-4xl font-medium">{visibleOrders.length}</b></div>
       </div>
       <div className="flex flex-wrap gap-3">
-        {canAccess(role, 'ticket') && <Link className={btn} to="/staff/ticket">{t('newTicket')}</Link>}
-        {canAccess(role, 'tables') && <Link className={`${btnGhost} ${btnSmall}`} to="/staff/tables">{t('tables')}</Link>}
-        {canAccess(role, 'orders') && <Link className={`${btnGhost} ${btnSmall}`} to="/staff/orders">{t('orders')}</Link>}
-        {canAccess(role, 'media') && <Link className={`${btnGhost} ${btnSmall}`} to="/staff/media">{t('media')}</Link>}
-        {canAccess(role, 'designs') && <Link className={`${btnGhost} ${btnSmall}`} to="/staff/designs">{t('designStudio')}</Link>}
+        {staffCan(staff, 'ticket') && <Link className={btn} to="/staff/ticket">{t('newTicket')}</Link>}
+        {staffCan(staff, 'tables') && <Link className={`${btnGhost} ${btnSmall}`} to="/staff/tables">{t('tables')}</Link>}
+        {staffCan(staff, 'orders') && <Link className={`${btnGhost} ${btnSmall}`} to="/staff/orders">{t('orders')}</Link>}
+        {staffCan(staff, 'media') && <Link className={`${btnGhost} ${btnSmall}`} to="/staff/media">{t('media')}</Link>}
+        {staffCan(staff, 'designs') && <Link className={`${btnGhost} ${btnSmall}`} to="/staff/designs">{t('designStudio')}</Link>}
       </div>
-      {role === 'admin' && <AdminSalesPanel refreshKey={orders[0]?._id} />}
+      {staffCan(staff, 'reports') && <AdminSalesPanel refreshKey={orders[0]?._id} />}
       <div className={panel}>
         <h3 className="font-serif text-2xl">{t('latestOrders')}</h3>
         {orderStatus === 'loading' && orders.length === 0 ? (
@@ -173,7 +173,11 @@ export function DashboardPage() {
 export function TablesPage() {
   const { t } = useI18n()
   const dispatch = useAppDispatch()
+  const staff = useAppSelector((state) => state.auth.staff)
   const { tables, saving, busyId, status, error } = useAppSelector((state) => state.catalog)
+  const canCreate = staffCan(staff, 'tables', 'create')
+  const canEdit = staffCan(staff, 'tables', 'edit')
+  const canDelete = staffCan(staff, 'tables', 'delete')
   const [capacity, setCapacity] = useState('2')
   const [pendingDelete, setPendingDelete] = useState<DiningTable | null>(null)
 
@@ -188,6 +192,7 @@ export function TablesPage() {
         <h2 className={title}>{t('tables')}</h2>
       </div>
       {error && <p className={alert}>{error}</p>}
+      {canCreate && (
       <form
         className={`${panel} flex flex-wrap items-end justify-between gap-3`}
         onSubmit={(event) => {
@@ -202,6 +207,7 @@ export function TablesPage() {
           <ButtonBusy busy={saving && !busyId} idle={t('addTable')} busyLabel={t('adding')} />
         </button>
       </form>
+      )}
       {status === 'loading' && tables.length === 0 ? (
         <PageSpinner label={t('loadingTables')} />
       ) : tables.length === 0 ? (
@@ -209,7 +215,7 @@ export function TablesPage() {
       ) : (
         <div className={grid}>
           {tables.map((table) => (
-            <TableCard key={table._id} table={table} onRemove={() => setPendingDelete(table)} />
+            <TableCard key={table._id} table={table} canEdit={canEdit} canDelete={canDelete} onRemove={() => setPendingDelete(table)} />
           ))}
         </div>
       )}
@@ -232,7 +238,17 @@ export function TablesPage() {
   )
 }
 
-function TableCard({ table, onRemove }: { table: DiningTable; onRemove: () => void }) {
+function TableCard({
+  table,
+  canEdit,
+  canDelete,
+  onRemove,
+}: {
+  table: DiningTable
+  canEdit: boolean
+  canDelete: boolean
+  onRemove: () => void
+}) {
   const { t } = useI18n()
   const dispatch = useAppDispatch()
   const { saving, busyId } = useAppSelector((state) => state.catalog)
@@ -248,7 +264,7 @@ function TableCard({ table, onRemove }: { table: DiningTable; onRemove: () => vo
         <select
           className={control}
           value={table.status}
-          disabled={saving}
+          disabled={saving || !canEdit}
           onChange={(event) =>
             dispatch(saveTable({ id: table._id, body: { status: event.target.value as TableStatus } }))
           }
@@ -260,10 +276,12 @@ function TableCard({ table, onRemove }: { table: DiningTable; onRemove: () => vo
         </select>
         {rowBusy && <Spinner size="sm" />}
       </div>
+      {canDelete && (
       <button className={`${btnDanger} w-fit`} disabled={saving} onClick={onRemove}>
         {rowBusy ? <Spinner size="sm" /> : null}
         {t('remove')}
       </button>
+      )}
     </article>
   )
 }
@@ -448,7 +466,7 @@ export function StaffOrdersPage() {
                       ) : (
                         <span className={muted}>{t('deliveryYours')}</span>
                       )
-                    ) : (
+                    ) : staffCan(staff, 'orders', 'edit') ? (
                       <select
                         className="rounded-xl border border-line bg-white px-2 py-1.5 text-sm"
                         value={normalizeStatus(order)}
@@ -463,7 +481,7 @@ export function StaffOrdersPage() {
                           </option>
                         ))}
                       </select>
-                    )}
+                    ) : null}
                     {busyId === order._id && !rider && <Spinner size="sm" />}
                   </div>
                 </td>

@@ -5,6 +5,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog'
 import { Dialog, Field } from '../components/Layout'
 import { BusyOverlay, ButtonBusy, PageSpinner, Spinner } from '../components/Spinner'
 import { mediaUrl } from '../lib/format'
+import { staffCan } from '../lib/privileges'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { clearPeopleError, createUser, loadUsers, removeUser, saveUser } from '../store/slices/peopleSlice'
 import { roleLabelKey, useI18n } from '../i18n/LanguageContext'
@@ -200,7 +201,9 @@ export function TeamPage() {
   const [form, setForm] = useState(emptyForm)
   const [image, setImage] = useState<File | null>(null)
   const [pendingDelete, setPendingDelete] = useState<StaffUser | null>(null)
-  const allowed = staff?.role === 'admin' || staff?.role === 'manager'
+  const allowed = staffCan(staff, 'team', 'edit')
+  const canCreate = staffCan(staff, 'team', 'create')
+  const canDeleteTeam = staffCan(staff, 'team', 'delete')
   const assignable = staff?.role === 'admin' ? roles : roles.filter((role) => role !== 'admin')
 
   useEffect(() => {
@@ -281,7 +284,7 @@ export function TeamPage() {
           <IconButton label={t('cardView')} active={view === 'cards'} onClick={() => changeView('cards')}>
             <CardsIcon />
           </IconButton>
-          {allowed && (
+          {canCreate && (
             <button className={btn} disabled={saving} onClick={openAdd}>
               {t('addTeam')}
             </button>
@@ -348,7 +351,7 @@ export function TeamPage() {
                     <TeamActions
                       user={user}
                       allowed={allowed}
-                      canDelete={user._id !== staff?._id}
+                      canDelete={canDeleteTeam && user._id !== staff?._id}
                       onEdit={openEdit}
                       onDelete={setPendingDelete}
                     />
@@ -393,7 +396,7 @@ export function TeamPage() {
                 <TeamActions
                   user={user}
                   allowed={allowed}
-                  canDelete={user._id !== staff?._id}
+                  canDelete={canDeleteTeam && user._id !== staff?._id}
                   onEdit={openEdit}
                   onDelete={setPendingDelete}
                 />
