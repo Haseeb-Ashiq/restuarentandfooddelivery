@@ -2,17 +2,19 @@ import { useEffect, useState } from 'react'
 import { fetchSalesStats } from '../api/restaurant'
 import { errorMessage } from '../api/client'
 import { PageSpinner } from './Spinner'
-import { money } from '../lib/format'
+import { currentCurrency, money } from '../lib/format'
 import { orderTypeLabel, useI18n } from '../i18n/LanguageContext'
 import type { OrderStatus, OrderType, SalesPoint, SalesStats } from '../types'
 import { alert, empty, muted, panel, stack } from '../ui'
 
 function compactMoney(value: number) {
+  const currency = currentCurrency()
+  const prefix = currency === 'USD' ? '$' : `${currency} `
   if (value >= 1000) {
     const thousands = value / 1000
-    return `$${thousands % 1 === 0 ? thousands.toFixed(0) : thousands.toFixed(1)}k`
+    return `${prefix}${thousands % 1 === 0 ? thousands.toFixed(0) : thousands.toFixed(1)}k`
   }
-  if (value >= 100) return `$${Math.round(value)}`
+  if (value >= 100) return `${prefix}${Math.round(value)}`
   return money(value).replace('.00', '')
 }
 

@@ -223,6 +223,17 @@ export interface Design {
   updatedAt?: string
 }
 
+export type HouseCurrency = 'USD' | 'PKR' | 'SAR'
+
+export interface HouseSettings {
+  name: string
+  logoUrl: string
+  gst: number
+  address: string
+  themeColor: string
+  currency: HouseCurrency
+}
+
 export interface CartItem {
   menuItem: string
   name: string

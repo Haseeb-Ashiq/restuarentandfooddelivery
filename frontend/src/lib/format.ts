@@ -1,13 +1,32 @@
+import type { HouseCurrency } from '../types'
+
 let formatLocale = 'en-US'
+let formatCurrency: HouseCurrency = 'USD'
+
+export const houseCurrencies: HouseCurrency[] = ['USD', 'PKR', 'SAR']
+
+export function isHouseCurrency(value?: string): value is HouseCurrency {
+  return houseCurrencies.includes(value as HouseCurrency)
+}
 
 export function setFormatLocale(lang: 'en' | 'ar' | 'ur') {
   formatLocale = lang === 'ar' ? 'ar' : lang === 'ur' ? 'ur-PK' : 'en-US'
 }
 
+export function setFormatCurrency(currency?: string) {
+  formatCurrency = isHouseCurrency(currency) ? currency : 'USD'
+}
+
+export function currentCurrency() {
+  return formatCurrency
+}
+
 export function money(value: number) {
   return new Intl.NumberFormat(formatLocale, {
     style: 'currency',
-    currency: 'USD',
+    currency: formatCurrency,
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
   }).format(Number(value) || 0)
 }
 

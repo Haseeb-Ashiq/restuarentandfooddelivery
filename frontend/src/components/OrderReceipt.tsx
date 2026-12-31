@@ -2,13 +2,18 @@ import { Logo } from './Logo'
 import { paymentLabel } from './PaymentPicker'
 import { displayOrderNumber, formatAddress, money, refName, when } from '../lib/format'
 import { orderTypeLabel, statusLabel, useI18n } from '../i18n/LanguageContext'
+import { useSettings } from '../settings/SettingsContext'
 import type { Order } from '../types'
 import { btn, muted } from '../ui'
 
 export function OrderReceipt({ order }: { order: Order }) {
   const { t } = useI18n()
+  const { settings } = useSettings()
   const guest = order.guestName || (typeof order.customer === 'object' ? order.customer?.name : '') || t('walkIn')
   const phone = order.guestPhone || ''
+  const gstRate = Number(settings.gst) || 0
+  const gstAmount = Math.round(order.subtotal * gstRate) / 100
+  const grandTotal = Math.round((order.subtotal + gstAmount) * 100) / 100
 
   return (
     <article className="order-receipt mx-auto w-full max-w-md overflow-hidden rounded-2xl border border-line bg-paper shadow-[0_18px_50px_rgba(28,20,16,0.08)]">
@@ -19,7 +24,7 @@ export function OrderReceipt({ order }: { order: Order }) {
             {t('receipt')}
           </span>
         </div>
-        <p className="mt-3 text-sm text-cream/70">{t('lanternStreet')}</p>
+        <p className="mt-3 text-sm text-cream/70">{settings.address || t('lanternStreet')}</p>
       </div>
       <div className="grid gap-4 px-5 py-5">
         <div className="flex items-start justify-between gap-3">
@@ -84,12 +89,24 @@ export function OrderReceipt({ order }: { order: Order }) {
             ))}
           </div>
         </div>
+        {gstRate > 0 && (
+          <div className="grid gap-1 text-sm">
+            <div className="flex items-center justify-between gap-3">
+              <span className={muted}>{t('subtotal')}</span>
+              <span>{money(order.subtotal)}</span>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <span className={muted}>{t('gstLine', { rate: gstRate })}</span>
+              <span>{money(gstAmount)}</span>
+            </div>
+          </div>
+        )}
         <div className="flex items-end justify-between gap-3">
           <span className={muted}>{t('total')}</span>
-          <strong className="font-serif text-3xl font-medium">{money(order.subtotal)}</strong>
+          <strong className="font-serif text-3xl font-medium">{money(gstRate > 0 ? grandTotal : order.subtotal)}</strong>
         </div>
         {order.cancelReason && <p className="text-sm text-danger">{order.cancelReason}</p>}
-        <p className={`${muted} text-center text-sm`}>{t('receiptThanks')}</p>
+        <p className={`${muted} text-center text-sm`}>{t('receiptThanksNamed', { name: settings.name })}</p>
         <button type="button" className={`${btn} print:hidden`} onClick={() => window.print()}>
           {t('printReceipt')}
         </button>

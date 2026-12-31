@@ -55,7 +55,7 @@
 }
 
 .rf-spinner > span:first-child {
-  border-top-color: #c4512c;
+  border-top-color: var(--color-ember);
   border-right-color: #e7c27a;
   animation: rf-spin 0.8s linear infinite;
   box-shadow: 0 0 12px rgba(196, 81, 44, 0.28);
@@ -63,7 +63,7 @@
 
 .rf-spinner > span:last-child {
   inset: 22%;
-  border-bottom-color: #9a3b1c;
+  border-bottom-color: var(--color-ember-deep);
   border-left-color: #e7c27a;
   animation: rf-spin-reverse 0.65s linear infinite;
 }

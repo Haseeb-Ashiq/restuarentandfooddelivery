@@ -98,6 +98,11 @@ function emitTableDeleted(tableId) {
   io.emit('table:deleted', { _id: String(tableId) });
 }
 
+function emitSettingsEvent(settings) {
+  if (!io || !settings) return;
+  io.emit('settings:updated', settings);
+}
+
 async function emitMessageEvent(message) {
   if (!message) return;
   const payload = messagePayload(message);
@@ -114,5 +119,6 @@ module.exports = {
   emitOrderEvent,
   emitTableEvent,
   emitTableDeleted,
+  emitSettingsEvent,
   emitMessageEvent,
 };

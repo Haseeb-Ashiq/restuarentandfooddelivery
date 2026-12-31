@@ -27,6 +27,7 @@ import { StaffMessagesPage } from './pages/StaffMessagesPage'
 import { DesignStudioPage } from './pages/DesignStudioPage'
 import { DesignEditorPage } from './pages/DesignEditorPage'
 import { MediaPage } from './pages/MediaPage'
+import { SettingsPage } from './pages/SettingsPage'
 
 function SignedInGuest({ to, children }: { to: string; children: ReactNode }) {
   const customer = useAppSelector((state) => state.auth.customer)
@@ -101,6 +102,7 @@ export default function App() {
         <Route path="team/:id" element={<RequireArea area="team"><TeamProfilePage /></RequireArea>} />
         <Route path="messages" element={<RequireArea area="messages"><StaffMessagesPage /></RequireArea>} />
         <Route path="reports" element={<RequireArea area="reports"><ReportsPage /></RequireArea>} />
+        <Route path="settings" element={<RequireArea area="settings"><SettingsPage /></RequireArea>} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

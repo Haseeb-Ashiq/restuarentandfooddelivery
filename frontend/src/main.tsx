@@ -5,6 +5,7 @@ import { BrowserRouter } from 'react-router-dom'
 import App from './App.tsx'
 import { store } from './store'
 import { LanguageProvider } from './i18n/LanguageContext'
+import { SettingsProvider } from './settings/SettingsContext'
 import { installDomGuard } from './lib/domGuard'
 import { setFormatLocale } from './lib/format'
 import { readStoredLanguage } from './i18n/LanguageContext'
@@ -18,9 +19,11 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <Provider store={store}>
       <LanguageProvider>
-        <BrowserRouter>
-          <App />
-        </BrowserRouter>
+        <SettingsProvider>
+          <BrowserRouter>
+            <App />
+          </BrowserRouter>
+        </SettingsProvider>
       </LanguageProvider>
     </Provider>
   </StrictMode>,

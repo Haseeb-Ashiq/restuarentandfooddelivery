@@ -1,6 +1,6 @@
 import { api } from './client'
 import type { LibraryItem, MediaSource } from '../lib/mediaLibrary'
-import type { Category, Design, DiningTable, MenuItem, Order, OrderType, Pagination, PaymentMethod, SalesReport, SalesStats } from '../types'
+import type { Category, Design, DiningTable, HouseSettings, MenuItem, Order, OrderType, Pagination, PaymentMethod, SalesReport, SalesStats } from '../types'
 
 type MediaRecord = {
   _id: string
@@ -292,4 +292,14 @@ export async function uploadMedia(files: File[]) {
 
 export async function deleteMedia(id: string) {
   await api.delete(`/api/v1/media/delete-media/${id}`)
+}
+
+export async function fetchSettings() {
+  const { data } = await api.get('/api/v1/settings/get-settings')
+  return data.data.settings as HouseSettings
+}
+
+export async function saveSettings(body: HouseSettings) {
+  const { data } = await api.patch('/api/v1/settings/update-settings', body)
+  return data.data.settings as HouseSettings
 }

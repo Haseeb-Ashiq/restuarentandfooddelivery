@@ -1,3 +1,6 @@
+import { mediaUrl } from '../lib/format'
+import { useSettings } from '../settings/SettingsContext'
+
 type LogoProps = {
   light?: boolean
   markOnly?: boolean
@@ -33,12 +36,18 @@ export function LogoMark({ className = 'size-9' }: { className?: string }) {
 }
 
 export function Logo({ light = false, markOnly = false, compact = false, size = 'md', className = '' }: LogoProps) {
+  const { settings } = useSettings()
+  const photo = mediaUrl(settings.logoUrl)
   return (
     <span className={`inline-flex items-center gap-3 ${className}`}>
-      <LogoMark className={markSize[size]} />
+      {photo ? (
+        <img className={`${markSize[size]} rounded-full object-cover`} src={photo} alt="" />
+      ) : (
+        <LogoMark className={markSize[size]} />
+      )}
       {!markOnly && (
         <span className={`font-serif tracking-tight ${wordSize[size]} ${compact ? 'hidden sm:inline' : ''} ${light ? 'text-[#f6efe4]' : 'text-ink'}`}>
-          Rue & Ember
+          {settings.name}
         </span>
       )}
     </span>

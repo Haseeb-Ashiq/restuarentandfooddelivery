@@ -12,6 +12,7 @@ import { logoutCustomer, logoutStaff } from '../store/slices/authSlice'
 import { Logo } from './Logo'
 import { LanguageSwitcher } from './LanguageSwitcher'
 import { roleLabelKey, useI18n } from '../i18n/LanguageContext'
+import { useSettings } from '../settings/SettingsContext'
 import { alert, btnGhost, btnSmall, title } from '../ui'
 
 const SIDEBAR_KEY = 'rf_staff_sidebar'
@@ -32,6 +33,7 @@ export function SiteLayout() {
   const signedIn = Boolean(customer?.token)
   const paths = guestPaths(signedIn)
   const { t } = useI18n()
+  const { settings } = useSettings()
 
   return (
     <>
@@ -77,7 +79,7 @@ export function SiteLayout() {
           <Logo size="sm" />
           <span>{t('supperFromFive')}</span>
         </span>
-        <span>{t('lanternStreet')}</span>
+        <span>{settings.address || t('lanternStreet')}</span>
       </footer>
     </>
   )
@@ -181,6 +183,14 @@ function StaffNavIcon({ area }: { area: StaffArea }) {
       </svg>
     )
   }
+  if (area === 'settings') {
+    return (
+      <svg {...common}>
+        <circle cx="12" cy="12" r="3" />
+        <path d="M12 4.5v1.6M12 17.9v1.6M4.5 12h1.6M17.9 12h1.6M6.4 6.4l1.1 1.1M16.5 16.5l1.1 1.1M17.6 6.4l-1.1 1.1M7.5 16.5l-1.1 1.1" />
+      </svg>
+    )
+  }
   return (
     <svg {...common}>
       <path d="M5 19V9M10 19V5M15 19v-7M20 19V8" />
@@ -212,6 +222,7 @@ export function StaffLayout() {
     ['/staff/reports', t('reports'), 'reports'],
   ]
   const visible = links.filter(([, , area]) => canAccess(staff?.role, area))
+  const showSettings = canAccess(staff?.role, 'settings')
   const labelsVisible = desktop ? !collapsed : true
   const sidebarOpen = desktop ? !collapsed : mobileOpen
 
@@ -280,30 +291,47 @@ export function StaffLayout() {
           />
         )}
         <aside
-          className={`absolute inset-y-0 start-0 z-20 flex flex-col gap-1 overflow-auto bg-[#241c18] p-3 text-[#f4ece3] transition-[width,transform] print:hidden lg:static lg:translate-x-0 rtl:lg:translate-x-0 ${
+          className={`absolute inset-y-0 start-0 z-20 flex flex-col gap-1 overflow-hidden bg-[#241c18] p-3 text-[#f4ece3] transition-[width,transform] print:hidden lg:static lg:translate-x-0 rtl:lg:translate-x-0 ${
             mobileOpen ? 'translate-x-0' : 'max-lg:-translate-x-full max-lg:rtl:translate-x-full'
           } ${collapsed ? 'w-[220px] lg:w-[76px]' : 'w-[220px]'}`}
         >
           <div className={`mb-2 flex items-center px-2 py-2 ${labelsVisible ? '' : 'justify-center px-0'}`}>
             <Logo light markOnly={!labelsVisible} size="sm" />
           </div>
-          {visible.map(([to, label, area]) => (
+          <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-auto">
+            {visible.map(([to, label, area]) => (
+              <NavLink
+                key={to}
+                to={to}
+                end={to === '/staff'}
+                title={label}
+                aria-label={label}
+                className={({ isActive }) =>
+                  `flex items-center gap-3 rounded-xl px-3 py-2 ${
+                    labelsVisible ? '' : 'justify-center px-0'
+                  } ${isActive ? 'bg-white/10 opacity-100' : 'opacity-80 hover:bg-white/10 hover:opacity-100'}`
+                }
+              >
+                <StaffNavIcon area={area} />
+                {labelsVisible && <span>{label}</span>}
+              </NavLink>
+            ))}
+          </div>
+          {showSettings && (
             <NavLink
-              key={to}
-              to={to}
-              end={to === '/staff'}
-              title={label}
-              aria-label={label}
+              to="/staff/settings"
+              title={t('settings')}
+              aria-label={t('settings')}
               className={({ isActive }) =>
-                `flex items-center gap-3 rounded-xl px-3 py-2 ${
+                `mt-auto flex items-center gap-3 rounded-xl px-3 py-2 ${
                   labelsVisible ? '' : 'justify-center px-0'
                 } ${isActive ? 'bg-white/10 opacity-100' : 'opacity-80 hover:bg-white/10 hover:opacity-100'}`
               }
             >
-              <StaffNavIcon area={area} />
-              {labelsVisible && <span>{label}</span>}
+              <StaffNavIcon area="settings" />
+              {labelsVisible && <span>{t('settings')}</span>}
             </NavLink>
-          ))}
+          )}
         </aside>
         <main className="min-h-0 min-w-0 flex-1 overflow-auto px-6 py-6 pb-12">
           {staff?.isActive === false && (

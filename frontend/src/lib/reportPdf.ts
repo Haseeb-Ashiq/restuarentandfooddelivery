@@ -1,5 +1,5 @@
 import { jsPDF } from 'jspdf'
-import { money } from './format'
+import { currentCurrency, money } from './format'
 import { readStoredLanguage } from '../i18n/LanguageContext'
 import { dictionaries, type MessageKey } from '../i18n/messages'
 import type { MonthChart, SalesPoint, SalesReport } from '../types'
@@ -42,11 +42,13 @@ function percent(value: number, total: number) {
 }
 
 function compactMoney(value: number) {
+  const currency = currentCurrency()
+  const prefix = currency === 'USD' ? '$' : `${currency} `
   if (value >= 1000) {
     const thousands = value / 1000
-    return `$${thousands % 1 === 0 ? thousands.toFixed(0) : thousands.toFixed(1)}k`
+    return `${prefix}${thousands % 1 === 0 ? thousands.toFixed(0) : thousands.toFixed(1)}k`
   }
-  if (value >= 100) return `$${Math.round(value)}`
+  if (value >= 100) return `${prefix}${Math.round(value)}`
   return money(value).replace('.00', '')
 }
 

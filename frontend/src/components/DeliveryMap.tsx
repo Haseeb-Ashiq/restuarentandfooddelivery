@@ -12,6 +12,7 @@ import {
 } from '../lib/deliveryGeo'
 import { normalizeStatus } from '../lib/orderFlow'
 import { statusLabel, useI18n } from '../i18n/LanguageContext'
+import { useSettings } from '../settings/SettingsContext'
 import type { Order } from '../types'
 import { muted, panel, pill, stack } from '../ui'
 import { Spinner } from './Spinner'
@@ -92,6 +93,7 @@ function ScooterRider() {
 
 export function DeliveryMap({ order }: { order: Order }) {
   const { t } = useI18n()
+  const { settings } = useSettings()
   const stage = riderStage(order)
   const destinationLabel = formatAddress(order.deliveryAddress) || t('deliveryAddress')
   const riderCopy =
@@ -188,7 +190,7 @@ export function DeliveryMap({ order }: { order: Order }) {
       <div className="grid gap-3 sm:grid-cols-3">
         <div className="rounded-xl border border-line bg-cream px-3 py-2.5">
           <p className={`${muted} text-sm`}>{t('restaurantPin')}</p>
-          <strong>{t('lanternStreet')}</strong>
+          <strong>{settings.address || t('lanternStreet')}</strong>
         </div>
         <div className="rounded-xl border border-line bg-cream px-3 py-2.5">
           <p className={`${muted} text-sm`}>{t('deliveryRider')}</p>
