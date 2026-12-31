@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ConfirmDialog } from '../components/ConfirmDialog'
+import { GuestPicker } from '../components/GuestPicker'
 import { OrderItemPhoto } from '../components/OrderItems'
 import { PaymentPicker } from '../components/PaymentPicker'
 import { BusyOverlay, ButtonBusy, PageSpinner, Spinner } from '../components/Spinner'
@@ -15,13 +16,55 @@ import { clearOrderError, submitOrder } from '../store/slices/ordersSlice'
 import { loadCustomers } from '../store/slices/peopleSlice'
 import { useI18n } from '../i18n/LanguageContext'
 import type { MenuItem, OrderType, PaymentMethod } from '../types'
-import { alert, btn, chip, control, empty, kicker, muted, panel, stack, title } from '../ui'
+import { alert, btn, control, empty, kicker, muted, title } from '../ui'
 
 interface DraftLine {
   menuItem: string
   name: string
   unitPrice: number
   quantity: number
+}
+
+const ORDER_TYPES: OrderType[] = ['dine-in', 'takeaway', 'delivery']
+
+function CategoryChip({
+  label,
+  image,
+  active,
+  onClick,
+}: {
+  label: string
+  image?: string
+  active: boolean
+  onClick: () => void
+}) {
+  const photo = mediaUrl(image)
+  const [failed, setFailed] = useState(false)
+
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border py-0.5 pe-2.5 ps-0.5 text-xs font-medium ${
+        active ? 'border-ink bg-ink text-cream' : 'border-line bg-cream text-ink hover:border-ember/50'
+      }`}
+      onClick={onClick}
+    >
+      <span
+        aria-hidden="true"
+        className={`grid size-7 overflow-hidden rounded-full ${
+          active ? 'bg-white/15' : 'bg-linear-to-br from-[#efe2d0] to-[#d7c3a6]'
+        }`}
+      >
+        {photo && !failed ? (
+          <img className="h-full w-full object-cover" src={photo} alt="" onError={() => setFailed(true)} />
+        ) : (
+          <span className="grid h-full place-items-center font-serif text-[0.7rem]">{label.slice(0, 1)}</span>
+        )}
+      </span>
+      {label}
+    </button>
+  )
 }
 
 export function StaffTicketPage() {
@@ -43,6 +86,7 @@ export function StaffTicketPage() {
   const [filter, setFilter] = useState('all')
   const [query, setQuery] = useState('')
   const [pendingRemove, setPendingRemove] = useState<DraftLine | null>(null)
+  const [confirmClear, setConfirmClear] = useState(false)
   const now = useNow()
 
   useEffect(() => {
@@ -70,6 +114,7 @@ export function StaffTicketPage() {
     () => lines.reduce((sum, line) => sum + currentPrice(line) * line.quantity, 0),
     [lines, menus, now],
   )
+  const itemCount = lines.reduce((sum, line) => sum + line.quantity, 0)
 
   function quantityOf(id: string) {
     return lines.find((line) => line.menuItem === id)?.quantity ?? 0
@@ -98,6 +143,12 @@ export function StaffTicketPage() {
     })
   }
 
+  function orderTypeLabel(type: OrderType) {
+    if (type === 'dine-in') return t('dineIn')
+    if (type === 'takeaway') return t('takeaway')
+    return t('delivery')
+  }
+
   async function onSubmit(event: FormEvent) {
     event.preventDefault()
     if (lines.length === 0) return
@@ -122,47 +173,49 @@ export function StaffTicketPage() {
     )
     if (submitOrder.fulfilled.match(result)) {
       void dispatch(loadCatalog())
-      navigate('/staff/orders')
+      navigate(`/staff/orders/${result.payload._id}`)
     }
   }
 
   return (
-    <div className={stack}>
-      <div>
-        <p className={kicker}>{t('service')}</p>
-        <h2 className={title}>{t('newTicket')}</h2>
+    <div className={`grid gap-4 ${lines.length > 0 ? 'pb-24 lg:pb-0' : ''}`}>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className={kicker}>{t('service')}</p>
+          <h2 className={title}>{t('newTicket')}</h2>
+        </div>
+        <p className={`${muted} text-sm`}>
+          {itemCount} {t('items')} · {money(total)}
+        </p>
       </div>
-      <form className="grid items-start gap-4 xl:grid-cols-[1.5fr_0.8fr]" onSubmit={onSubmit}>
-        <div className={stack}>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap gap-2">
-              <button type="button" className={chip(filter === 'all')} onClick={() => setFilter('all')}>
-                {t('all')}
-              </button>
-              {categories.map((category) => (
-                <button
-                  key={category._id}
-                  type="button"
-                  className={chip(filter === category._id)}
-                  onClick={() => setFilter(category._id)}
-                >
-                  {category.name}
-                </button>
-              ))}
-            </div>
+      <form className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.55fr)_minmax(18.5rem,0.95fr)]" onSubmit={onSubmit}>
+        <div className="grid gap-3">
+          <div className="rounded-2xl border border-line bg-paper p-3 shadow-[0_18px_50px_rgba(28,20,16,0.05)]">
             <input
-              className={`${control} max-w-56`}
+              className={control}
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder={t('searchDishes')}
             />
+            <div className="mt-3 flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              <CategoryChip label={t('all')} active={filter === 'all'} onClick={() => setFilter('all')} />
+              {categories.map((category) => (
+                <CategoryChip
+                  key={category._id}
+                  label={category.name}
+                  image={category.image?.url}
+                  active={filter === category._id}
+                  onClick={() => setFilter(category._id)}
+                />
+              ))}
+            </div>
           </div>
           {catalogStatus === 'loading' && menus.length === 0 ? (
             <PageSpinner label={t('loadingDishes')} />
           ) : visible.length === 0 ? (
             <p className={empty}>{t('noDishesMatch')}</p>
           ) : (
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 xl:grid-cols-3">
               {visible.map((item) => {
                 const photo = mediaUrl(item.images?.[0])
                 const count = quantityOf(item._id)
@@ -170,23 +223,45 @@ export function StaffTicketPage() {
                 return (
                   <article
                     key={item._id}
-                    className="flex w-full max-w-44 flex-col overflow-hidden rounded-xl border border-line bg-paper"
+                    className={`group flex flex-col overflow-hidden rounded-2xl border bg-paper shadow-[0_14px_36px_rgba(28,20,16,0.06)] transition duration-200 ${
+                      count > 0 ? 'border-ember ring-2 ring-ember/20' : 'border-line hover:-translate-y-0.5 hover:shadow-[0_20px_44px_rgba(28,20,16,0.12)]'
+                    } ${soldOut ? 'opacity-70' : ''}`}
                   >
-                    <div className="grid h-30 overflow-hidden place-items-center bg-linear-to-br from-[#efe2d0] to-[#d7c3a6] font-serif text-xl text-ink-soft">
-                      {photo ? <img className="h-30 w-full max-h-30 object-cover" src={photo} alt="" /> : item.name.slice(0, 1)}
-                    </div>
-                    <div className="flex flex-1 flex-col gap-1 p-2.5">
+                    <button
+                      type="button"
+                      className="relative aspect-4/3 overflow-hidden bg-linear-to-br from-[#efe2d0] to-[#d7c3a6] text-start disabled:cursor-not-allowed"
+                      disabled={soldOut}
+                      onClick={() => addDish(item)}
+                    >
+                      {photo ? (
+                        <img className="absolute inset-0 h-full w-full object-cover object-center transition duration-300 group-hover:scale-105" src={photo} alt="" />
+                      ) : (
+                        <span className="grid h-full place-items-center font-serif text-3xl text-ink-soft">{item.name.slice(0, 1)}</span>
+                      )}
+                      {count > 0 && (
+                        <span className="absolute top-2 end-2 grid min-w-7 place-items-center rounded-full bg-ember px-2 py-0.5 text-xs font-medium text-white shadow">
+                          {count}
+                        </span>
+                      )}
+                      {soldOut && (
+                        <span className="absolute inset-x-2 bottom-2 rounded-full bg-ink/80 px-2 py-1 text-center text-xs text-cream">
+                          {t('soldOut')}
+                        </span>
+                      )}
+                    </button>
+                    <div className="flex flex-1 flex-col gap-2 p-3">
                       <div className="flex items-start justify-between gap-2">
-                        <strong className="text-sm leading-tight">{item.name}</strong>
-                        <MenuPrice item={item} className="font-serif text-sm" size="sm" />
+                        <strong className="leading-tight">{item.name}</strong>
+                        <MenuPrice item={item} className="shrink-0 font-serif text-sm" size="sm" />
                       </div>
                       <p className={`${muted} text-xs`}>{names.get(categoryId(item.category)) || t('kitchen')}</p>
                       {count > 0 ? (
-                        <div className="mt-auto flex items-center justify-between gap-2 pt-1">
-                          <div className="inline-flex items-center rounded-full border border-line">
+                        <div className="mt-auto flex items-center justify-between gap-2">
+                          <span className="hidden text-xs font-medium text-ember-deep sm:inline">{t('onTicket')}</span>
+                          <div className="ms-auto inline-flex items-center rounded-full border border-line bg-cream">
                             <button
                               type="button"
-                              className="size-7 text-sm"
+                              className="size-8 text-sm"
                               onClick={() => {
                                 if (count <= 1) {
                                   const line = lines.find((entry) => entry.menuItem === item._id)
@@ -198,8 +273,8 @@ export function StaffTicketPage() {
                             >
                               −
                             </button>
-                            <span className="text-sm">{count}</span>
-                            <button type="button" className="size-7 text-sm" onClick={() => addDish(item)}>
+                            <span className="min-w-5 text-center text-sm">{count}</span>
+                            <button type="button" className="size-8 text-sm" onClick={() => addDish(item)}>
                               +
                             </button>
                           </div>
@@ -207,7 +282,7 @@ export function StaffTicketPage() {
                       ) : (
                         <button
                           type="button"
-                          className={`${btn} mt-auto px-2 py-1 text-xs`}
+                          className={`${btn} mt-auto w-full px-3 py-2 text-sm`}
                           disabled={soldOut}
                           onClick={() => addDish(item)}
                         >
@@ -221,108 +296,166 @@ export function StaffTicketPage() {
             </div>
           )}
         </div>
-        <aside className={`${panel} ${stack} xl:sticky xl:top-20`}>
-          <h3 className="font-serif text-2xl">{t('ticket')}</h3>
-          {lines.length === 0 ? (
-            <p className={muted}>{t('chooseDishCard')}</p>
-          ) : (
-            lines.map((line) => (
-              <div className="flex items-center justify-between gap-3" key={line.menuItem}>
-                <div className="flex min-w-0 items-center gap-3">
-                  <OrderItemPhoto
-                    name={line.name}
-                    image={menus.find((item) => item._id === line.menuItem)?.images?.[0]}
-                    className="size-12 rounded-xl"
-                  />
-                  <span>{line.quantity} × {line.name}</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span>{money(currentPrice(line) * line.quantity)}</span>
-                  <button
-                    type="button"
-                    className="text-sm text-danger"
-                    onClick={() => setPendingRemove(line)}
-                  >
-                    {t('remove')}
-                  </button>
-                </div>
+        <aside id="pos-ticket" className="flex flex-col rounded-2xl border border-line bg-paper shadow-[0_18px_50px_rgba(28,20,16,0.08)] lg:sticky lg:top-4 lg:max-h-[calc(100dvh-11.5rem)] lg:overflow-hidden">
+          <div className="flex shrink-0 items-center justify-between gap-3 rounded-t-2xl bg-ink px-4 py-3 text-cream">
+            <div>
+              <p className="text-[0.7rem] font-semibold uppercase tracking-[0.16em] text-gold">{t('ticket')}</p>
+              <h3 className="font-serif text-2xl leading-tight">{t('newTicket')}</h3>
+            </div>
+            <span className="rounded-full bg-white/10 px-2.5 py-1 text-sm">
+              {itemCount} {t('items')}
+            </span>
+          </div>
+          <div className="grid min-h-0 flex-1 gap-2 overflow-y-auto px-3 py-2">
+            {lines.length === 0 ? (
+              <p className={`${muted} rounded-xl bg-cream px-3 py-6 text-center`}>{t('chooseDishCard')}</p>
+            ) : (
+              <div className={`grid gap-2 overflow-x-hidden overflow-y-auto overscroll-contain ${lines.length >= 4 ? 'h-[calc(4*4.5rem+3*0.5rem)] shrink-0' : ''}`}>
+                {lines.map((line) => (
+                  <div className="flex min-w-0 items-center gap-2 rounded-xl border border-line bg-cream/60 p-2" key={line.menuItem}>
+                    <OrderItemPhoto
+                      name={line.name}
+                      image={menus.find((item) => item._id === line.menuItem)?.images?.[0]}
+                      className="size-11 rounded-xl"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-medium">{line.name}</p>
+                      <p className={`${muted} text-xs`}>{money(currentPrice(line))}</p>
+                    </div>
+                    <div className="grid shrink-0 justify-items-end gap-1">
+                      <span className="text-sm font-medium">{money(currentPrice(line) * line.quantity)}</span>
+                      <div className="inline-flex items-center rounded-full border border-line bg-paper">
+                        <button
+                          type="button"
+                          className="size-7 text-sm"
+                          onClick={() => {
+                            if (line.quantity <= 1) {
+                              setPendingRemove(line)
+                              return
+                            }
+                            changeQuantity(line.menuItem, line.quantity - 1)
+                          }}
+                        >
+                          −
+                        </button>
+                        <span className="min-w-4 text-center text-sm">{line.quantity}</span>
+                        <button
+                          type="button"
+                          className="size-7 text-sm"
+                          onClick={() => changeQuantity(line.menuItem, line.quantity + 1)}
+                        >
+                          +
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
               </div>
-            ))
-          )}
-          <label className="grid gap-1 text-sm">
-            <span className={muted}>{t('orderType')}</span>
-            <select className={control} value={orderType} onChange={(event) => setOrderType(event.target.value as OrderType)}>
-              <option value="dine-in">{t('dineIn')}</option>
-              <option value="takeaway">{t('takeaway')}</option>
-              <option value="delivery">{t('delivery')}</option>
-            </select>
-          </label>
-          {orderType === 'dine-in' && (
-            <label className="grid gap-1 text-sm">
-              <span className={muted}>{t('table')}</span>
-              <select className={control} value={table} onChange={(event) => setTable(event.target.value)}>
-                <option value="">{t('noTable')}</option>
-                {tables
-                  .filter((item) => item.status === 'available')
-                  .map((item) => (
-                    <option key={item._id} value={item._id}>
-                      {t('seatsCount', { table: item.tableNumber, count: item.capacity })}
-                    </option>
-                  ))}
-              </select>
-              {catalogStatus === 'loading' && tables.length === 0 && (
-                <p className={`${muted} flex items-center gap-2`}>
-                  <Spinner size="sm" />
-                  {t('loadingTables')}
-                </p>
-              )}
-              {tables.length > 0 && tables.every((item) => item.status !== 'available') && (
-                <p className={muted}>{t('everyTableBookedShort')}</p>
-              )}
-            </label>
-          )}
-          <label className="grid gap-1 text-sm">
-            <span className={muted}>{t('guest')}</span>
-            <select
-              className={control}
-              value={customer}
-              required={orderType === 'delivery'}
-              onChange={(event) => setCustomer(event.target.value)}
-            >
-              <option value="">{orderType === 'delivery' ? t('chooseRegisteredGuest') : t('walkIn')}</option>
-              {customers.map((item) => (
-                <option key={item._id} value={item._id}>{item.name}</option>
+            )}
+            {lines.length > 0 && (
+              <button type="button" className="justify-self-start text-sm text-danger" onClick={() => setConfirmClear(true)}>
+                {t('clearTicket')}
+              </button>
+            )}
+            <div className="grid grid-cols-3 gap-1 rounded-xl bg-cream p-1">
+              {ORDER_TYPES.map((type) => (
+                <button
+                  key={type}
+                  type="button"
+                  className={`rounded-lg px-2 py-2 text-sm ${
+                    orderType === type ? 'bg-ink text-cream' : 'text-ink hover:bg-paper'
+                  }`}
+                  onClick={() => setOrderType(type)}
+                >
+                  {orderTypeLabel(type)}
+                </button>
               ))}
-            </select>
-          </label>
-          {orderType === 'delivery' && (
-            <>
+            </div>
+            {orderType === 'dine-in' && (
               <label className="grid gap-1 text-sm">
-                <span className={muted}>{t('streetAddress')}</span>
-                <input className={control} value={line1} onChange={(event) => setLine1(event.target.value)} required />
+                <span className={muted}>{t('table')}</span>
+                <select className={control} value={table} onChange={(event) => setTable(event.target.value)}>
+                  <option value="">{t('noTable')}</option>
+                  {tables
+                    .filter((item) => item.status === 'available')
+                    .map((item) => (
+                      <option key={item._id} value={item._id}>
+                        {t('seatsCount', { table: item.tableNumber, count: item.capacity })}
+                      </option>
+                    ))}
+                </select>
+                {catalogStatus === 'loading' && tables.length === 0 && (
+                  <p className={`${muted} flex items-center gap-2`}>
+                    <Spinner size="sm" />
+                    {t('loadingTables')}
+                  </p>
+                )}
+                {tables.length > 0 && tables.every((item) => item.status !== 'available') && (
+                  <p className={muted}>{t('everyTableBookedShort')}</p>
+                )}
               </label>
-              <label className="grid gap-1 text-sm">
-                <span className={muted}>{t('area')}</span>
-                <input className={control} value={area} onChange={(event) => setArea(event.target.value)} />
-              </label>
-              <label className="grid gap-1 text-sm">
-                <span className={muted}>{t('city')}</span>
-                <input className={control} value={city} onChange={(event) => setCity(event.target.value)} required />
-              </label>
-              <label className="grid gap-1 text-sm">
-                <span className={muted}>{t('deliveryNotes')}</span>
-                <input className={control} value={notes} onChange={(event) => setNotes(event.target.value)} />
-              </label>
-              <PaymentPicker value={paymentMethod} onChange={setPaymentMethod} />
-            </>
-          )}
-          <strong className="font-serif text-3xl font-medium">{money(total)}</strong>
-          {error && <p className={alert}>{error}</p>}
-          <button className={btn} disabled={placing || lines.length === 0 || (orderType === 'delivery' && !paymentMethod)}>
-            <ButtonBusy busy={placing} idle={t('sendToKitchen')} busyLabel={t('sending')} />
-          </button>
+            )}
+            <div className="grid gap-1 text-sm">
+              <span className={muted}>{t('guest')}</span>
+              <GuestPicker
+                customers={customers}
+                value={customer}
+                required={orderType === 'delivery'}
+                emptyLabel={orderType === 'delivery' ? t('chooseRegisteredGuest') : t('walkIn')}
+                onChange={setCustomer}
+              />
+            </div>
+            {orderType === 'delivery' && (
+              <>
+                <label className="grid gap-1 text-sm">
+                  <span className={muted}>{t('streetAddress')}</span>
+                  <input className={control} value={line1} onChange={(event) => setLine1(event.target.value)} required />
+                </label>
+                <label className="grid gap-1 text-sm">
+                  <span className={muted}>{t('area')}</span>
+                  <input className={control} value={area} onChange={(event) => setArea(event.target.value)} />
+                </label>
+                <label className="grid gap-1 text-sm">
+                  <span className={muted}>{t('city')}</span>
+                  <input className={control} value={city} onChange={(event) => setCity(event.target.value)} required />
+                </label>
+                <label className="grid gap-1 text-sm">
+                  <span className={muted}>{t('deliveryNotes')}</span>
+                  <input className={control} value={notes} onChange={(event) => setNotes(event.target.value)} />
+                </label>
+                <PaymentPicker value={paymentMethod} onChange={setPaymentMethod} />
+              </>
+            )}
+          </div>
+          <div className="grid shrink-0 gap-2 border-t border-line p-3">
+            <div className="flex items-end justify-between gap-3">
+              <span className={muted}>{t('total')}</span>
+              <strong className="font-serif text-3xl font-medium">{money(total)}</strong>
+            </div>
+            {error && <p className={alert}>{error}</p>}
+            <button className={`${btn} w-full py-3`} disabled={placing || lines.length === 0 || (orderType === 'delivery' && (!paymentMethod || !customer))}>
+              <ButtonBusy busy={placing} idle={t('sendToKitchen')} busyLabel={t('sending')} />
+            </button>
+          </div>
         </aside>
       </form>
+      {lines.length > 0 && (
+        <div className="fixed inset-x-0 bottom-0 z-10 flex items-center justify-between gap-3 border-t border-line bg-paper/95 px-4 py-3 shadow-[0_-12px_30px_rgba(28,20,16,0.08)] backdrop-blur lg:hidden">
+          <div>
+            <p className={`${muted} text-xs`}>
+              {itemCount} {t('items')}
+            </p>
+            <strong className="font-serif text-xl font-medium">{money(total)}</strong>
+          </div>
+          <button
+            type="button"
+            className={`${btn} px-4 py-2.5 text-sm`}
+            onClick={() => document.getElementById('pos-ticket')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+          >
+            {t('viewTicket')}
+          </button>
+        </div>
+      )}
       <BusyOverlay show={placing} label={t('sendingToKitchen')} />
       <ConfirmDialog
         open={Boolean(pendingRemove)}
@@ -334,6 +467,17 @@ export function StaffTicketPage() {
           if (!pendingRemove) return
           changeQuantity(pendingRemove.menuItem, 0)
           setPendingRemove(null)
+        }}
+      />
+      <ConfirmDialog
+        open={confirmClear}
+        title={t('clearTicket')}
+        message={t('confirmClearTicket')}
+        confirmLabel={t('clearTicket')}
+        onCancel={() => setConfirmClear(false)}
+        onConfirm={() => {
+          setLines([])
+          setConfirmClear(false)
         }}
       />
     </div>

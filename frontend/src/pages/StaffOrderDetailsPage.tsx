@@ -5,10 +5,11 @@ import { fetchOrder } from '../api/restaurant'
 import { errorMessage } from '../api/client'
 import { DeliveryMap } from '../components/DeliveryMap'
 import { OrderItems } from '../components/OrderItems'
+import { OrderReceipt } from '../components/OrderReceipt'
 import { paymentLabel } from '../components/PaymentPicker'
 import { OrderTimeline } from '../components/OrderTimeline'
 import { BusyOverlay, PageSpinner, Spinner } from '../components/Spinner'
-import { formatAddress, money, refName, when } from '../lib/format'
+import { displayOrderNumber, formatAddress, money, refName, when } from '../lib/format'
 import {
   canDeliveryBoySee,
   isActiveOrder,
@@ -103,7 +104,7 @@ export function StaffOrderDetailsPage() {
 
   return (
     <div className={stack}>
-      <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-3 print:hidden">
         <div>
           <p className={kicker}>{t('pass')}</p>
           <h2 className={title}>{t('orderDetails')}</h2>
@@ -119,10 +120,11 @@ export function StaffOrderDetailsPage() {
         <p className={empty}>{t('orderNotFound')}</p>
       ) : order ? (
         <div className={stack}>
-          <article className={`${panel} ${stack}`}>
+          <OrderReceipt order={order} />
+          <article className={`${panel} ${stack} print:hidden`}>
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <strong className="font-serif text-2xl font-medium">{order.orderNumber}</strong>
+                <strong className="font-serif text-2xl font-medium">{displayOrderNumber(order.orderNumber)}</strong>
                 <p className={`${muted} mt-1`}>
                   {when(order.createdAt)} · {orderTypeLabel(t, order.orderType)} · {refName(order.table, t('noTable'))}
                 </p>
@@ -279,14 +281,18 @@ export function StaffOrderDetailsPage() {
               </label>
             )}
           </article>
-          {order.orderType === 'delivery' && order.status !== 'cancelled' && <DeliveryMap order={order} />}
+          {order.orderType === 'delivery' && order.status !== 'cancelled' && (
+            <div className="print:hidden">
+              <DeliveryMap order={order} />
+            </div>
+          )}
           {isActiveOrder(order) && (
-            <article className={`${panel} ${stack}`}>
+            <article className={`${panel} ${stack} print:hidden`}>
               <h3 className="font-serif text-2xl font-medium">{t('orderTimeline')}</h3>
               <OrderTimeline order={order} />
             </article>
           )}
-          <article className={`${panel} ${stack}`}>
+          <article className={`${panel} ${stack} print:hidden`}>
             <h3 className="font-serif text-2xl font-medium">{t('items')}</h3>
             <OrderItems items={order.items} detailed />
             <strong className="font-serif text-3xl font-medium">{money(order.subtotal)}</strong>

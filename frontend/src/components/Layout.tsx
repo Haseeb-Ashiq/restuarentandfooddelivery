@@ -35,7 +35,7 @@ export function SiteLayout() {
 
   return (
     <>
-      <header className={header}>
+      <header className={`${header} print:hidden`}>
         <NavLink to="/" className={brand} aria-label={t('home')}>
           <Logo light compact />
         </NavLink>
@@ -72,7 +72,7 @@ export function SiteLayout() {
         </nav>
       </header>
       <Outlet />
-      <footer className="flex justify-between gap-4 border-t border-line px-[4vw] py-8 text-bark">
+      <footer className="flex justify-between gap-4 border-t border-line px-[4vw] py-8 text-bark print:hidden">
         <span className="inline-flex items-center gap-3">
           <Logo size="sm" />
           <span>{t('supperFromFive')}</span>
@@ -241,7 +241,7 @@ export function StaffLayout() {
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden">
-      <header className={`${header} shrink-0`}>
+      <header className={`${header} shrink-0 print:hidden`}>
         <div className="flex items-center gap-3">
           <button
             type="button"
@@ -280,7 +280,7 @@ export function StaffLayout() {
           />
         )}
         <aside
-          className={`absolute inset-y-0 start-0 z-20 flex flex-col gap-1 overflow-auto bg-[#241c18] p-3 text-[#f4ece3] transition-[width,transform] lg:static lg:translate-x-0 rtl:lg:translate-x-0 ${
+          className={`absolute inset-y-0 start-0 z-20 flex flex-col gap-1 overflow-auto bg-[#241c18] p-3 text-[#f4ece3] transition-[width,transform] print:hidden lg:static lg:translate-x-0 rtl:lg:translate-x-0 ${
             mobileOpen ? 'translate-x-0' : 'max-lg:-translate-x-full max-lg:rtl:translate-x-full'
           } ${collapsed ? 'w-[220px] lg:w-[76px]' : 'w-[220px]'}`}
         >
@@ -446,7 +446,7 @@ export function GuestLayout() {
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden">
-      <header className={`${header} shrink-0`}>
+      <header className={`${header} shrink-0 print:hidden`}>
         <div className="flex items-center gap-3">
           <button
             type="button"
@@ -491,7 +491,7 @@ export function GuestLayout() {
           />
         )}
         <aside
-          className={`absolute inset-y-0 start-0 z-20 flex flex-col gap-1 overflow-auto bg-[#241c18] p-3 text-[#f4ece3] transition-[width,transform] lg:static lg:translate-x-0 rtl:lg:translate-x-0 ${
+          className={`absolute inset-y-0 start-0 z-20 flex flex-col gap-1 overflow-auto bg-[#241c18] p-3 text-[#f4ece3] transition-[width,transform] print:hidden lg:static lg:translate-x-0 rtl:lg:translate-x-0 ${
             mobileOpen ? 'translate-x-0' : 'max-lg:-translate-x-full max-lg:rtl:translate-x-full'
           } ${collapsed ? 'w-[220px] lg:w-[76px]' : 'w-[220px]'}`}
         >

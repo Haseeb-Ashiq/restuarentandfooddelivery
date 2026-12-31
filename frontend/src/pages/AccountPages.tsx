@@ -7,7 +7,7 @@ import { Field } from '../components/Layout'
 import { Logo } from '../components/Logo'
 import { OrderItems } from '../components/OrderItems'
 import { ButtonBusy, PageSpinner } from '../components/Spinner'
-import { formatAddress, money, refName, when } from '../lib/format'
+import { displayOrderNumber, formatAddress, money, refName, when } from '../lib/format'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { clearAuthError, signInCustomer } from '../store/slices/authSlice'
 import { loadCatalog } from '../store/slices/catalogSlice'
@@ -165,7 +165,7 @@ export function OrdersPage() {
       <h2 className={title}>{t('orders')}</h2>
       {lastPlaced && (
         <p className={ok}>
-          {t('ticketLive', { number: lastPlaced.orderNumber, status: statusLabel(t, lastPlaced.status) })}
+          {t('ticketLive', { number: displayOrderNumber(lastPlaced.orderNumber), status: statusLabel(t, lastPlaced.status) })}
         </p>
       )}
       {error && <p className={`${alert} mt-4`}>{error}</p>}
@@ -177,7 +177,7 @@ export function OrdersPage() {
         {shown.map((order) => (
           <article className={`${panel} ${stack}`} key={order._id}>
             <div className="flex items-center justify-between gap-3">
-              <strong>{order.orderNumber}</strong>
+              <strong>{displayOrderNumber(order.orderNumber)}</strong>
               <span className={pill(order.status)}>{statusLabel(t, order.status)}</span>
             </div>
             <p className={muted}>{when(order.createdAt)} · {orderTypeLabel(t, order.orderType)} · {refName(order.table, t('noTable'))}</p>

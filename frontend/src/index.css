@@ -249,3 +249,23 @@
     cursor: not-allowed;
   }
 }
+
+@media print {
+  body {
+    background: white;
+  }
+  header,
+  aside,
+  footer,
+  .print\:hidden {
+    display: none !important;
+  }
+  main {
+    overflow: visible !important;
+    padding: 0 !important;
+  }
+  .order-receipt {
+    box-shadow: none;
+    break-inside: avoid;
+  }
+}

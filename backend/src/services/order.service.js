@@ -5,7 +5,6 @@ const customerModels = require('../models/customer.models');
 const tableModels = require('../models/table.models');
 const menuModels = require('../models/menu.models');
 const { salePriceForMenu } = require('./menuPrice');
-const { v4 } = require('uuid');
 const redisClient = require('../utils/redis');
 const { emitOrderEvent, emitTableEvent } = require('../utils/socket');
 const { enqueueDeliveryOtpEmail } = require('../queues/email.queue');
@@ -48,6 +47,23 @@ function publicOrder(order) {
 
 function serializeOrder(order) {
   return publicOrder(order);
+}
+
+function orderTypeSlug(orderType) {
+  if (orderType === 'takeaway') return 'takeaway';
+  if (orderType === 'delivery') return 'delivery';
+  return 'dinein';
+}
+
+async function nextOrderNumber(orderType) {
+  const slug = orderTypeSlug(orderType);
+  for (let attempt = 0; attempt < 16; attempt += 1) {
+    const digits = String(crypto.randomInt(1000, 10000));
+    const orderNumber = `${digits}-${slug}`;
+    const exists = await orderModels.exists({ orderNumber });
+    if (!exists) return orderNumber;
+  }
+  return `${Date.now().toString().slice(-6)}-${slug}`;
 }
 
 function populateOrder(query) {
@@ -220,7 +236,7 @@ async function createOrder(payload) {
   let order;
   try {
     const created = await orderModels.create({
-      orderNumber: v4(),
+      orderNumber: await nextOrderNumber(orderType),
       customer,
       table: bookedTableId,
       orderType,

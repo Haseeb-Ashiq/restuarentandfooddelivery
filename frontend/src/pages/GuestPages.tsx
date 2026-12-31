@@ -6,7 +6,7 @@ import { socket } from '../lib/socket'
 import { errorMessage } from '../api/client'
 import { Field } from '../components/Layout'
 import { BusyOverlay, ButtonBusy, PageSpinner } from '../components/Spinner'
-import { mediaUrl, money, when } from '../lib/format'
+import { displayOrderNumber, mediaUrl, money, when } from '../lib/format'
 import { markGuestNotesRead, pushGuestOrderNote, readGuestNotes } from '../lib/guestNotes'
 import { isActiveOrder, normalizeStatus } from '../lib/orderFlow'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
@@ -46,9 +46,9 @@ function looksLikeSentence(value?: string) {
 }
 
 function noteTitle(t: ReturnType<typeof useI18n>['t'], note: GuestNotification) {
-  if (note.orderNumber) return t('ticketShort', { number: note.orderNumber.slice(0, 8) })
+  if (note.orderNumber) return t('ticketShort', { number: displayOrderNumber(note.orderNumber) })
   if (looksLikeSentence(note.title)) return note.title
-  return t('ticketShort', { number: (note.title || note.orderId).slice(0, 8) })
+  return t('ticketShort', { number: displayOrderNumber(note.title || note.orderId) })
 }
 
 function noteBody(t: ReturnType<typeof useI18n>['t'], note: GuestNotification) {
@@ -130,7 +130,7 @@ export function GuestDashboardPage() {
           mine.slice(0, 4).map((order) => (
             <article className={`${panel} flex flex-wrap items-center justify-between gap-3`} key={order._id}>
               <div>
-                <strong>{order.orderNumber}</strong>
+                <strong>{displayOrderNumber(order.orderNumber)}</strong>
                 <p className={muted}>{when(order.createdAt)} · {orderTypeLabel(t, order.orderType)}</p>
               </div>
               <div className="flex items-center gap-3">

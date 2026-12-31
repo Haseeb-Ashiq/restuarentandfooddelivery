@@ -6,7 +6,7 @@ import { fetchAllCustomerOrders } from '../api/restaurant'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { OrderItems } from '../components/OrderItems'
 import { BusyOverlay, PageSpinner } from '../components/Spinner'
-import { formatAddress, mediaUrl, money, refName, when } from '../lib/format'
+import { displayOrderNumber, formatAddress, mediaUrl, money, refName, when } from '../lib/format'
 import { dishReviews, reviewCustomerId, reviewRating } from '../lib/reviews'
 import { canAccess } from '../lib/roles'
 import { normalizeStatus } from '../lib/orderFlow'
@@ -222,7 +222,7 @@ export function StaffGuestProfilePage() {
                 <article className="grid gap-3 border-b border-line pb-4 last:border-0 last:pb-0" key={order._id}>
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                      <strong>{order.orderNumber}</strong>
+                      <strong>{displayOrderNumber(order.orderNumber)}</strong>
                       <p className={`${muted} text-sm`}>
                         {when(order.createdAt)} · {orderTypeLabel(t, order.orderType)} · {refName(order.table, t('noTable'))}
                       </p>

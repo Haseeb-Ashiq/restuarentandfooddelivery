@@ -35,6 +35,11 @@ export function shortId(value?: string) {
   return value.slice(-6).toUpperCase()
 }
 
+export function displayOrderNumber(value?: string) {
+  if (!value) return '—'
+  return /^\d+-(dinein|takeaway|delivery)$/i.test(value) ? value : value.slice(0, 8)
+}
+
 export function when(value?: string) {
   if (!value) return '—'
   return new Intl.DateTimeFormat(formatLocale, {

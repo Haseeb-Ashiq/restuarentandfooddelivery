@@ -8,7 +8,7 @@ import { Logo } from '../components/Logo'
 import { OrderItems } from '../components/OrderItems'
 import { AdminSalesPanel } from '../components/SalesCharts'
 import { BusyOverlay, ButtonBusy, PageSpinner, Spinner } from '../components/Spinner'
-import { money, refName, when } from '../lib/format'
+import { displayOrderNumber, money, refName, when } from '../lib/format'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { clearAuthError, logoutStaff, signInStaff } from '../store/slices/authSlice'
 import {
@@ -408,7 +408,7 @@ export function StaffOrdersPage() {
           <tbody>
             {visible.map((order) => (
               <tr key={order._id}>
-                <td title={order.orderNumber}>{order.orderNumber.slice(0, 8)}</td>
+                <td className="whitespace-nowrap" title={order.orderNumber}>{displayOrderNumber(order.orderNumber)}</td>
                 <td>{when(order.createdAt)}</td>
                 <td>
                   {order.guestName || refName(order.customer)}
