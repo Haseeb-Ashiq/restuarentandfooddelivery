@@ -2,7 +2,7 @@ export type StaffRole = 'admin' | 'manager' | 'waiter' | 'cashier' | 'deliverybo
 
 export type OrderType = 'dine-in' | 'takeaway' | 'delivery'
 
-export type PaymentMethod = 'cod' | 'jazzcash'
+export type PaymentMethod = 'cod' | 'cash' | 'jazzcash' | 'stripe'
 
 export type OrderStatus =
   | 'pending'
@@ -150,6 +150,8 @@ export interface Order {
   guestPhone?: string
   deliveryAddress?: DeliveryAddress
   paymentMethod?: PaymentMethod
+  paymentStatus?: 'unpaid' | 'paid'
+  stripePaymentIntentId?: string
   deliveryBoy?: string | { _id?: string; name?: string; phone?: string; role?: string }
   deliveryOfferedAt?: string
   deliveryAcceptedAt?: string
@@ -232,6 +234,13 @@ export interface Design {
 
 export type HouseCurrency = 'USD' | 'PKR' | 'SAR'
 
+export interface HouseDayHours {
+  day: number
+  closed: boolean
+  open: string
+  close: string
+}
+
 export interface HouseSettings {
   name: string
   logoUrl: string
@@ -239,6 +248,7 @@ export interface HouseSettings {
   address: string
   themeColor: string
   currency: HouseCurrency
+  hours: HouseDayHours[]
 }
 
 export interface CartItem {

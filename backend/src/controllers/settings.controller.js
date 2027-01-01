@@ -1,5 +1,6 @@
 const settingsModels = require('../models/settings.models');
 const { emitSettingsEvent } = require('../utils/socket');
+const { defaultHours, normalizeHours, parseHours } = require('../utils/hours');
 
 const DEFAULTS = {
   key: 'house',
@@ -9,6 +10,7 @@ const DEFAULTS = {
   address: '12 Lantern Street',
   themeColor: '#c4512c',
   currency: 'USD',
+  hours: defaultHours(),
 };
 
 const CURRENCIES = ['USD', 'PKR', 'SAR'];
@@ -21,12 +23,17 @@ function publicSettings(doc) {
     address: doc.address || DEFAULTS.address,
     themeColor: doc.themeColor || DEFAULTS.themeColor,
     currency: CURRENCIES.includes(doc.currency) ? doc.currency : DEFAULTS.currency,
+    hours: normalizeHours(doc.hours),
   };
 }
 
 async function houseSettings() {
   let doc = await settingsModels.findOne({ key: 'house' }).exec();
   if (!doc) doc = await settingsModels.create(DEFAULTS);
+  if (!Array.isArray(doc.hours) || doc.hours.length !== 7) {
+    doc.hours = normalizeHours(doc.hours);
+    await doc.save();
+  }
   return doc;
 }
 
@@ -83,12 +90,15 @@ const updateSettings = async (req, res) => {
     const address = String(req.body?.address || '').trim();
     const logoUrl = String(req.body?.logoUrl || '').trim();
     const doc = await houseSettings();
+    const hours = req.body?.hours === undefined ? normalizeHours(doc.hours) : parseHours(req.body.hours);
+    if (!hours) return res.status(400).json({ message: 'Enter valid opening and closing times for each open day.' });
     doc.name = name;
     doc.logoUrl = logoUrl;
     doc.gst = gst;
     doc.address = address;
     doc.themeColor = themeColor;
     doc.currency = currency;
+    doc.hours = hours;
     await doc.save();
     const settings = publicSettings(doc);
     emitSettingsEvent(settings);

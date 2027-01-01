@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { GuestPicker } from '../components/GuestPicker'
 import { OrderItemPhoto } from '../components/OrderItems'
 import { PaymentPicker } from '../components/PaymentPicker'
+import { StripePaymentPanel, type StripePaymentHandle } from '../components/StripePaymentPanel'
 import { BusyOverlay, ButtonBusy, PageSpinner, Spinner } from '../components/Spinner'
 import { MenuPrice } from '../components/MenuPrice'
 import { categoryId, mediaUrl, money } from '../lib/format'
@@ -16,6 +17,8 @@ import { clearOrderError, submitOrder } from '../store/slices/ordersSlice'
 import { loadCustomers } from '../store/slices/peopleSlice'
 import { staffCan } from '../lib/privileges'
 import { useI18n } from '../i18n/LanguageContext'
+import { useSettings } from '../settings/SettingsContext'
+import { isHouseOpen } from '../lib/hours'
 import type { MenuItem, OrderType, PaymentMethod } from '../types'
 import { alert, btn, control, empty, kicker, muted, title } from '../ui'
 
@@ -86,11 +89,16 @@ export function StaffTicketPage() {
   const [city, setCity] = useState('')
   const [notes, setNotes] = useState('')
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod | ''>('')
+  const [paying, setPaying] = useState(false)
+  const [payError, setPayError] = useState<string | null>(null)
+  const stripeRef = useRef<StripePaymentHandle>(null)
   const [filter, setFilter] = useState('all')
   const [query, setQuery] = useState('')
   const [pendingRemove, setPendingRemove] = useState<DraftLine | null>(null)
   const [confirmClear, setConfirmClear] = useState(false)
   const now = useNow()
+  const { settings } = useSettings()
+  const deliveryClosed = orderType === 'delivery' && !isHouseOpen(settings.hours, new Date(now))
 
   useEffect(() => {
     void dispatch(loadCatalog())
@@ -155,10 +163,25 @@ export function StaffTicketPage() {
   async function onSubmit(event: FormEvent) {
     event.preventDefault()
     if (lines.length === 0) return
+    if (deliveryClosed) return
     if (orderType === 'delivery' && !customer) return
     if (orderType === 'delivery' && !paymentMethod) return
     const guest = customers.find((item) => item._id === customer)
     dispatch(clearOrderError())
+    setPayError(null)
+    let paymentIntentId: string | undefined
+    if (orderType === 'delivery' && paymentMethod === 'stripe') {
+      setPaying(true)
+      try {
+        paymentIntentId = await stripeRef.current?.confirm()
+        if (!paymentIntentId) throw new Error(t('completeCardPayment'))
+      } catch (caught) {
+        setPayError(caught instanceof Error ? caught.message : t('paymentFailed'))
+        setPaying(false)
+        return
+      }
+      setPaying(false)
+    }
     const result = await dispatch(
       submitOrder({
         orderType,
@@ -171,6 +194,7 @@ export function StaffTicketPage() {
             ? { line1: line1.trim(), area: area.trim(), city: city.trim(), notes: notes.trim() }
             : undefined,
         paymentMethod: orderType === 'delivery' ? paymentMethod || undefined : undefined,
+        paymentIntentId,
         items: lines,
       }),
     )
@@ -426,7 +450,14 @@ export function StaffTicketPage() {
                   <span className={muted}>{t('deliveryNotes')}</span>
                   <input className={control} value={notes} onChange={(event) => setNotes(event.target.value)} />
                 </label>
-                <PaymentPicker value={paymentMethod} onChange={setPaymentMethod} />
+                <PaymentPicker value={paymentMethod} onChange={setPaymentMethod} orderType="delivery" />
+                {paymentMethod === 'stripe' && (
+                  <StripePaymentPanel
+                    ref={stripeRef}
+                    orderType="delivery"
+                    items={lines.map((item) => ({ menuItem: item.menuItem, quantity: item.quantity }))}
+                  />
+                )}
               </>
             )}
           </div>
@@ -435,9 +466,10 @@ export function StaffTicketPage() {
               <span className={muted}>{t('total')}</span>
               <strong className="font-serif text-3xl font-medium">{money(total)}</strong>
             </div>
-            {error && <p className={alert}>{error}</p>}
-            <button className={`${btn} w-full py-3`} disabled={!canCreate || placing || lines.length === 0 || (orderType === 'delivery' && (!paymentMethod || !customer))}>
-              <ButtonBusy busy={placing} idle={t('sendToKitchen')} busyLabel={t('sending')} />
+            {deliveryClosed && <p className={alert}>{t('deliveryClosed')}</p>}
+            {(error || payError) && <p className={alert}>{payError || error}</p>}
+            <button className={`${btn} w-full py-3`} disabled={deliveryClosed || !canCreate || placing || paying || lines.length === 0 || (orderType === 'delivery' && (!paymentMethod || !customer))}>
+              <ButtonBusy busy={placing || paying} idle={t('sendToKitchen')} busyLabel={t('sending')} />
             </button>
           </div>
         </aside>
@@ -459,7 +491,7 @@ export function StaffTicketPage() {
           </button>
         </div>
       )}
-      <BusyOverlay show={placing} label={t('sendingToKitchen')} />
+      <BusyOverlay show={placing || paying} label={t('sendingToKitchen')} />
       <ConfirmDialog
         open={Boolean(pendingRemove)}
         title={t('confirmDelete')}

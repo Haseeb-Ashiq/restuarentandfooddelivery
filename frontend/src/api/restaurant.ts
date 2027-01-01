@@ -234,6 +234,7 @@ export async function placeOrder(input: {
   guestPhone?: string
   deliveryAddress?: { line1: string; area?: string; city: string; notes?: string }
   paymentMethod?: PaymentMethod
+  paymentIntentId?: string
 }) {
   const { data } = await api.post('/api/v1/order/add-order', input)
 

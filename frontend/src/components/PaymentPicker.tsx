@@ -1,27 +1,45 @@
 import { useI18n } from '../i18n/LanguageContext'
-import type { PaymentMethod } from '../types'
+import type { OrderType, PaymentMethod } from '../types'
 import { muted } from '../ui'
 
-const OPTIONS: { id: PaymentMethod; title: 'cashOnDelivery' | 'jazzcashCard'; hint: 'cashOnDeliveryHint' | 'jazzcashCardHint' }[] = [
+type PaymentOption = {
+  id: PaymentMethod
+  title: 'cashOnDelivery' | 'cashOnWalk' | 'cardPayment'
+  hint: 'cashOnDeliveryHint' | 'cashOnWalkHint' | 'cardPaymentHint'
+}
+
+const DELIVERY_OPTIONS: PaymentOption[] = [
   { id: 'cod', title: 'cashOnDelivery', hint: 'cashOnDeliveryHint' },
-  { id: 'jazzcash', title: 'jazzcashCard', hint: 'jazzcashCardHint' },
+  { id: 'stripe', title: 'cardPayment', hint: 'cardPaymentHint' },
 ]
+
+const WALK_OPTIONS: PaymentOption[] = [
+  { id: 'cash', title: 'cashOnWalk', hint: 'cashOnWalkHint' },
+  { id: 'stripe', title: 'cardPayment', hint: 'cardPaymentHint' },
+]
+
+export function paymentOptionsFor(orderType: OrderType) {
+  return orderType === 'delivery' ? DELIVERY_OPTIONS : WALK_OPTIONS
+}
 
 export function PaymentPicker({
   value,
   onChange,
+  orderType = 'delivery',
 }: {
   value: PaymentMethod | ''
   onChange: (value: PaymentMethod) => void
+  orderType?: OrderType
 }) {
   const { t } = useI18n()
+  const options = paymentOptionsFor(orderType)
 
   return (
     <fieldset className="grid gap-2">
       <legend className="text-sm font-medium">{t('payment')}</legend>
-      <p className={`${muted} text-sm`}>{t('paymentLead')}</p>
+      <p className={`${muted} text-sm`}>{orderType === 'delivery' ? t('paymentLead') : t('paymentLeadWalk')}</p>
       <div className="grid gap-2">
-        {OPTIONS.map((option) => {
+        {options.map((option) => {
           const selected = value === option.id
           return (
             <label
@@ -59,10 +77,12 @@ export function PaymentPicker({
 }
 
 export function paymentLabel(
-  t: (key: 'cashOnDelivery' | 'jazzcashCard') => string,
+  t: (key: 'cashOnDelivery' | 'cashOnWalk' | 'jazzcashCard' | 'cardPayment') => string,
   method?: PaymentMethod,
 ) {
   if (method === 'cod') return t('cashOnDelivery')
+  if (method === 'cash') return t('cashOnWalk')
   if (method === 'jazzcash') return t('jazzcashCard')
+  if (method === 'stripe') return t('cardPayment')
   return ''
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { money, mediaUrl } from '../lib/format'
@@ -8,6 +8,8 @@ import { MenuPrice } from '../components/MenuPrice'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { Field } from '../components/Layout'
 import { PaymentPicker } from '../components/PaymentPicker'
+import { HouseHours } from '../components/HouseHours'
+import { StripePaymentPanel, type StripePaymentHandle } from '../components/StripePaymentPanel'
 import { OrderItemPhoto } from '../components/OrderItems'
 import { BusyOverlay, ButtonBusy, Spinner } from '../components/Spinner'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
@@ -16,6 +18,8 @@ import { loadCatalog } from '../store/slices/catalogSlice'
 import { clearOrderError, submitOrder } from '../store/slices/ordersSlice'
 import { guestPaths } from '../lib/guestPaths'
 import { useI18n } from '../i18n/LanguageContext'
+import { useSettings } from '../settings/SettingsContext'
+import { isHouseOpen } from '../lib/hours'
 import type { OrderType, PaymentMethod } from '../types'
 import { alert, btn, btnDanger, btnGhost, control, empty, kicker, muted, page, panel, split, stack, title } from '../ui'
 
@@ -143,7 +147,9 @@ export function CheckoutPage() {
   const dispatch = useAppDispatch()
   const navigate = useNavigate()
   const now = useNow()
+  const { settings } = useSettings()
   const [orderType, setOrderType] = useState<OrderType>('delivery')
+  const deliveryClosed = orderType === 'delivery' && !isHouseOpen(settings.hours, new Date(now))
   const [table, setTable] = useState('')
   const [guestName, setGuestName] = useState(customer?.name ?? '')
   const [guestPhone, setGuestPhone] = useState(customer?.phone ?? '')
@@ -152,6 +158,9 @@ export function CheckoutPage() {
   const [city, setCity] = useState('')
   const [notes, setNotes] = useState('')
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod | ''>('')
+  const [paying, setPaying] = useState(false)
+  const [payError, setPayError] = useState<string | null>(null)
+  const stripeRef = useRef<StripePaymentHandle>(null)
 
   useEffect(() => {
     void dispatch(loadCatalog())
@@ -161,8 +170,23 @@ export function CheckoutPage() {
   async function onSubmit(event: FormEvent) {
     event.preventDefault()
     if (!customer) return
-    if (orderType === 'delivery' && !paymentMethod) return
+    if (deliveryClosed) return
+    if (!paymentMethod) return
     dispatch(clearOrderError())
+    setPayError(null)
+    let paymentIntentId: string | undefined
+    if (paymentMethod === 'stripe') {
+      setPaying(true)
+      try {
+        paymentIntentId = await stripeRef.current?.confirm()
+        if (!paymentIntentId) throw new Error(t('completeCardPayment'))
+      } catch (caught) {
+        setPayError(caught instanceof Error ? caught.message : t('paymentFailed'))
+        setPaying(false)
+        return
+      }
+      setPaying(false)
+    }
     const result = await dispatch(
       submitOrder({
         orderType,
@@ -174,7 +198,8 @@ export function CheckoutPage() {
           orderType === 'delivery'
             ? { line1: line1.trim(), area: area.trim(), city: city.trim(), notes: notes.trim() }
             : undefined,
-        paymentMethod: orderType === 'delivery' ? paymentMethod || undefined : undefined,
+        paymentMethod: paymentMethod || undefined,
+        paymentIntentId,
         items: items.map((item) => ({
           menuItem: item.menuItem,
           name: item.name,
@@ -221,7 +246,14 @@ export function CheckoutPage() {
         <div className={`${panel} ${stack}`}>
           <label className="grid gap-1 text-sm">
             <span className={muted}>{t('howShouldItArrive')}</span>
-            <select className={control} value={orderType} onChange={(event) => setOrderType(event.target.value as OrderType)}>
+            <select
+              className={control}
+              value={orderType}
+              onChange={(event) => {
+                setOrderType(event.target.value as OrderType)
+                setPaymentMethod('')
+              }}
+            >
               <option value="delivery">{t('delivery')}</option>
               <option value="takeaway">{t('takeaway')}</option>
               <option value="dine-in">{t('dineIn')}</option>
@@ -276,16 +308,25 @@ export function CheckoutPage() {
               <Field label={t('deliveryNotes')}>
                 <textarea value={notes} onChange={(event) => setNotes(event.target.value)} placeholder={t('deliveryPlaceholder')} />
               </Field>
-              <PaymentPicker value={paymentMethod} onChange={setPaymentMethod} />
             </>
           )}
+          <PaymentPicker value={paymentMethod} onChange={setPaymentMethod} orderType={orderType} />
+          {paymentMethod === 'stripe' && (
+            <StripePaymentPanel
+              ref={stripeRef}
+              orderType={orderType}
+              items={items.map((item) => ({ menuItem: item.menuItem, quantity: item.quantity }))}
+            />
+          )}
           <p className={muted}>{t('ticketUnder', { name: customer.name })}</p>
-          {error && <p className={alert}>{error}</p>}
-          <button className={btn} disabled={placing || (orderType === 'delivery' && !paymentMethod)}>
-            <ButtonBusy busy={placing} idle={t('placeOrder', { total: money(total) })} busyLabel={t('sending')} />
+          {deliveryClosed && <p className={alert}>{t('deliveryClosed')}</p>}
+          {(error || payError) && <p className={alert}>{payError || error}</p>}
+          <button className={btn} disabled={deliveryClosed || placing || paying || !paymentMethod}>
+            <ButtonBusy busy={placing || paying} idle={t('placeOrder', { total: money(total) })} busyLabel={t('sending')} />
           </button>
         </div>
         <aside className={`${panel} ${stack}`}>
+          <HouseHours compact />
           {items.map((item) => (
             <div className="flex items-center justify-between gap-3" key={item.menuItem}>
               <div className="flex min-w-0 items-center gap-3">
@@ -297,7 +338,7 @@ export function CheckoutPage() {
           ))}
         </aside>
       </form>
-      <BusyOverlay show={placing} label={t('sendingOrder')} />
+      <BusyOverlay show={placing || paying} label={t('sendingOrder')} />
     </div>
   )
 }

@@ -4,6 +4,7 @@ import { fetchSettings } from '../api/restaurant'
 import { isHouseCurrency, setFormatCurrency } from '../lib/format'
 import { socket } from '../lib/socket'
 import { applyThemeColor } from '../lib/theme'
+import { normalizeHours } from '../lib/hours'
 import type { HouseSettings } from '../types'
 
 const DEFAULT_SETTINGS: HouseSettings = {
@@ -13,6 +14,7 @@ const DEFAULT_SETTINGS: HouseSettings = {
   address: '12 Lantern Street',
   themeColor: '#c4512c',
   currency: 'USD',
+  hours: normalizeHours(),
 }
 
 function normalizeSettings(next?: Partial<HouseSettings> | null): HouseSettings {
@@ -20,6 +22,7 @@ function normalizeSettings(next?: Partial<HouseSettings> | null): HouseSettings 
     ...DEFAULT_SETTINGS,
     ...next,
     currency: isHouseCurrency(next?.currency) ? next.currency : DEFAULT_SETTINGS.currency,
+    hours: normalizeHours(next?.hours),
   }
 }
 

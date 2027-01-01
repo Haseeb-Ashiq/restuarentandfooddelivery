@@ -43,6 +43,8 @@ const apiErrorKeys: Record<string, MessageKey> = {
   'GST must be between 0 and 100.': 'gstRange',
   'Choose a valid theme color.': 'chooseThemeColor',
   'Choose a valid currency.': 'chooseCurrency',
+  'Enter valid opening and closing times for each open day.': 'invalidHours',
+  'Online delivery is closed right now.': 'deliveryClosed',
   'You do not have privilege for this action.': 'privilegeDenied',
   'Admin always keeps full access.': 'adminFullAccess',
   'Privileges apply to staff only.': 'privilegesStaffOnly',
@@ -58,6 +60,12 @@ const apiErrorKeys: Record<string, MessageKey> = {
   'Sign in with a registered guest profile to place an online order.': 'signInToPlaceOnline',
   'Delivery orders need a name, phone, street address, and city.': 'deliveryNeedsAddress',
   'Choose cash on delivery or JazzCash / Mastercard.': 'deliveryNeedsPayment',
+  'Choose cash on delivery or card payment.': 'deliveryNeedsPayment',
+  'Choose cash on walk or card payment.': 'walkNeedsPayment',
+  'Card payment is not configured.': 'couldNotStartPayment',
+  'Complete the card payment before placing the order.': 'completeCardPayment',
+  'This card payment was already used for an order.': 'paymentAlreadyUsed',
+  'The card payment amount does not match this order.': 'paymentAmountMismatch',
   'Only a delivery boy can accept this order.': 'couldNotAcceptDelivery',
   'Another rider already accepted this delivery.': 'couldNotAcceptDelivery',
   'This delivery is not ready to accept yet.': 'couldNotAcceptDelivery',
@@ -96,6 +104,9 @@ function readToken(key: string) {
 }
 
 function usesCustomerAuth(url = '') {
+  if (url.includes('/api/v1/payment/')) {
+    return !window.location.pathname.startsWith('/staff')
+  }
   return (
     url.includes('/api/v1/customer/get-customer/') ||
     url.includes('/api/v1/customer/update-customer/') ||

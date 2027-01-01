@@ -111,6 +111,7 @@ export const submitOrder = createAsyncThunk(
       guestPhone?: string
       deliveryAddress?: { line1: string; area?: string; city: string; notes?: string }
       paymentMethod?: PaymentMethod
+      paymentIntentId?: string
     },
     { rejectWithValue },
   ) => {

@@ -28,6 +28,7 @@ import { DesignStudioPage } from './pages/DesignStudioPage'
 import { DesignEditorPage } from './pages/DesignEditorPage'
 import { MediaPage } from './pages/MediaPage'
 import { SettingsPage } from './pages/SettingsPage'
+import { HoursPage } from './pages/HoursPage'
 
 function SignedInGuest({ to, children }: { to: string; children: ReactNode }) {
   const customer = useAppSelector((state) => state.auth.customer)
@@ -51,6 +52,7 @@ export default function App() {
       <Route element={<SiteLayout />}>
         <Route index element={<HomePage />} />
         <Route path="menu" element={<MenuPage />} />
+        <Route path="hours" element={<HoursPage />} />
         <Route path="cart" element={<SignedInGuest to="/guest/cart"><CartPage /></SignedInGuest>} />
         <Route path="checkout" element={<SignedInGuest to="/guest/checkout"><CheckoutPage /></SignedInGuest>} />
         <Route path="orders" element={<SignedInGuest to="/guest/orders"><OrdersPage /></SignedInGuest>} />
@@ -75,6 +77,7 @@ export default function App() {
         <Route path="profile" element={<GuestProfilePage />} />
         <Route path="messages" element={<GuestMessagesPage />} />
         <Route path="notifications" element={<GuestNotificationsPage />} />
+        <Route path="hours" element={<HoursPage framed={false} />} />
       </Route>
       <Route path="staff/login" element={<StaffLoginPage />} />
       <Route
@@ -102,6 +105,7 @@ export default function App() {
         <Route path="team/:id" element={<RequireArea area="team"><TeamProfilePage /></RequireArea>} />
         <Route path="messages" element={<RequireArea area="messages"><StaffMessagesPage /></RequireArea>} />
         <Route path="reports" element={<RequireArea area="reports"><ReportsPage /></RequireArea>} />
+        <Route path="hours" element={<HoursPage framed={false} />} />
         <Route path="settings" element={<RequireArea area="settings"><SettingsPage /></RequireArea>} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

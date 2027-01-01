@@ -11,6 +11,7 @@ const orderRouter = require('./routers/order.router');
 const designRouter = require('./routers/design.router');
 const mediaRouter = require('./routers/media.router');
 const settingsRouter = require('./routers/settings.router');
+const paymentRouter = require('./routers/payment.router');
 const dbConnection = require('./utils/db');
 const app = express();
 dbConnection();
@@ -31,5 +32,6 @@ app.use('/api/v1/order', orderRouter);
 app.use('/api/v1/design', designRouter);
 app.use('/api/v1/media', mediaRouter);
 app.use('/api/v1/settings', settingsRouter);
+app.use('/api/v1/payment', paymentRouter);
 
 module.exports = app;

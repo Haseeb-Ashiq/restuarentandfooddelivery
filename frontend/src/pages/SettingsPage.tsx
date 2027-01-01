@@ -16,6 +16,7 @@ import {
   type PrivilegeAction,
   type UserPrivileges,
 } from '../lib/privileges'
+import { DAY_KEYS, WEEK_ORDER, hoursAreValid, normalizeHours } from '../lib/hours'
 import { isThemeColor } from '../lib/theme'
 import { uploadToLibrary } from '../lib/useMediaLibrary'
 import { roleLabelKey, useI18n } from '../i18n/LanguageContext'
@@ -137,6 +138,11 @@ export function SettingsPage() {
       setError(t('chooseCurrency'))
       return
     }
+    const hours = normalizeHours(form.hours)
+    if (!hoursAreValid(hours)) {
+      setError(t('invalidHours'))
+      return
+    }
     setSaving(true)
     setError(null)
     setSaved(false)
@@ -155,6 +161,7 @@ export function SettingsPage() {
         address: form.address.trim(),
         themeColor: form.themeColor.toLowerCase(),
         currency: form.currency,
+        hours,
       })
       setSettings(next)
       setSaved(true)
@@ -270,6 +277,83 @@ export function SettingsPage() {
               </button>
             ))}
           </div>
+        </div>
+        <div className="grid gap-3">
+          <div>
+            <span className={`${muted} text-sm`}>{t('timetable')}</span>
+            <p className={`${muted} text-xs`}>{t('timetableLead')}</p>
+          </div>
+          <div className="grid gap-2">
+            {WEEK_ORDER.map((day) => {
+              const entry = normalizeHours(form.hours)[day]
+              return (
+                <div key={day} className="grid items-center gap-2 rounded-xl border border-line bg-white px-3 py-2 sm:grid-cols-[7.5rem_auto_1fr_1fr]">
+                  <span className="text-sm font-medium">{t(DAY_KEYS[day])}</span>
+                  <label className="inline-flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      className="size-4 accent-ember"
+                      checked={entry.closed}
+                      disabled={!canEdit}
+                      onChange={(event) => setForm((current) => ({
+                        ...current,
+                        hours: normalizeHours(current.hours).map((row) => (
+                          row.day === day ? { ...row, closed: event.target.checked } : row
+                        )),
+                      }))}
+                    />
+                    {t('closedDay')}
+                  </label>
+                  <label className="grid gap-1 text-sm">
+                    <span className={`${muted} text-xs`}>{t('opensAt')}</span>
+                    <input
+                      className={control}
+                      type="time"
+                      value={entry.open}
+                      disabled={!canEdit || entry.closed}
+                      onChange={(event) => setForm((current) => ({
+                        ...current,
+                        hours: normalizeHours(current.hours).map((row) => (
+                          row.day === day ? { ...row, open: event.target.value } : row
+                        )),
+                      }))}
+                    />
+                  </label>
+                  <label className="grid gap-1 text-sm">
+                    <span className={`${muted} text-xs`}>{t('closesAt')}</span>
+                    <input
+                      className={control}
+                      type="time"
+                      value={entry.close}
+                      disabled={!canEdit || entry.closed}
+                      onChange={(event) => setForm((current) => ({
+                        ...current,
+                        hours: normalizeHours(current.hours).map((row) => (
+                          row.day === day ? { ...row, close: event.target.value } : row
+                        )),
+                      }))}
+                    />
+                  </label>
+                </div>
+              )
+            })}
+          </div>
+          {canEdit && (
+            <button
+              type="button"
+              className={`${btnGhost} ${btnSmall} justify-self-start`}
+              onClick={() => setForm((current) => {
+                const hours = normalizeHours(current.hours)
+                const monday = hours[1]
+                return {
+                  ...current,
+                  hours: hours.map((row) => ({ ...row, closed: monday.closed, open: monday.open, close: monday.close })),
+                }
+              })}
+            >
+              {t('copyMondayHours')}
+            </button>
+          )}
         </div>
         <div className="grid gap-2">
           <span className={`${muted} text-sm`}>{t('themeColor')}</span>

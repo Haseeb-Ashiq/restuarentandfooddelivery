@@ -98,7 +98,7 @@ function MenuToggleIcon() {
   )
 }
 
-function StaffNavIcon({ area }: { area: StaffArea }) {
+function StaffNavIcon({ area }: { area: StaffArea | 'hours' }) {
   const common = { viewBox: '0 0 24 24', className: 'size-5 shrink-0', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, 'aria-hidden': true as const }
   if (area === 'dashboard') {
     return (
@@ -181,6 +181,14 @@ function StaffNavIcon({ area }: { area: StaffArea }) {
     return (
       <svg {...common}>
         <path d="M5 6h14v10H8l-3 3V6Z" />
+      </svg>
+    )
+  }
+  if (area === 'hours') {
+    return (
+      <svg {...common}>
+        <circle cx="12" cy="12" r="8" />
+        <path d="M12 8v4.2L15 15" />
       </svg>
     )
   }
@@ -336,21 +344,36 @@ export function StaffLayout() {
               </NavLink>
             ))}
           </div>
-          {showSettings && (
+          <div className="mt-auto grid gap-1">
             <NavLink
-              to="/staff/settings"
-              title={t('settings')}
-              aria-label={t('settings')}
+              to="/staff/hours"
+              title={t('timetable')}
+              aria-label={t('timetable')}
               className={({ isActive }) =>
-                `mt-auto flex items-center gap-3 rounded-xl px-3 py-2 ${
+                `flex items-center gap-3 rounded-xl px-3 py-2 ${
                   labelsVisible ? '' : 'justify-center px-0'
                 } ${isActive ? 'bg-white/10 opacity-100' : 'opacity-80 hover:bg-white/10 hover:opacity-100'}`
               }
             >
-              <StaffNavIcon area="settings" />
-              {labelsVisible && <span>{t('settings')}</span>}
+              <StaffNavIcon area="hours" />
+              {labelsVisible && <span>{t('timetable')}</span>}
             </NavLink>
-          )}
+            {showSettings && (
+              <NavLink
+                to="/staff/settings"
+                title={t('settings')}
+                aria-label={t('settings')}
+                className={({ isActive }) =>
+                  `flex items-center gap-3 rounded-xl px-3 py-2 ${
+                    labelsVisible ? '' : 'justify-center px-0'
+                  } ${isActive ? 'bg-white/10 opacity-100' : 'opacity-80 hover:bg-white/10 hover:opacity-100'}`
+                }
+              >
+                <StaffNavIcon area="settings" />
+                {labelsVisible && <span>{t('settings')}</span>}
+              </NavLink>
+            )}
+          </div>
         </aside>
         <main className="min-h-0 min-w-0 flex-1 overflow-auto px-6 py-6 pb-12">
           {staff?.isActive === false && (
@@ -367,7 +390,7 @@ export function StaffLayout() {
 
 const GUEST_SIDEBAR_KEY = 'rf_guest_sidebar'
 
-type GuestArea = 'dashboard' | 'orders' | 'carts' | 'profile' | 'message' | 'notification'
+type GuestArea = 'dashboard' | 'orders' | 'carts' | 'profile' | 'message' | 'notification' | 'hours'
 
 function GuestNavIcon({ area }: { area: GuestArea }) {
   const common = { viewBox: '0 0 24 24', className: 'size-5 shrink-0', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, 'aria-hidden': true as const }
@@ -412,6 +435,14 @@ function GuestNavIcon({ area }: { area: GuestArea }) {
       </svg>
     )
   }
+  if (area === 'hours') {
+    return (
+      <svg {...common}>
+        <circle cx="12" cy="12" r="8" />
+        <path d="M12 8v4.2L15 15" />
+      </svg>
+    )
+  }
   return (
     <svg {...common}>
       <path d="M6 9a6 6 0 1 1 12 0c0 4 1.5 5.5 1.5 5.5H4.5S6 13 6 9Z" />
@@ -452,6 +483,7 @@ export function GuestLayout() {
     ['/guest/profile', t('profile'), 'profile'],
     ['/guest/messages', t('message'), 'message'],
     ['/guest/notifications', t('notification'), 'notification'],
+    ['/guest/hours', t('timetable'), 'hours'],
   ]
   const labelsVisible = desktop ? !collapsed : true
   const sidebarOpen = desktop ? !collapsed : mobileOpen

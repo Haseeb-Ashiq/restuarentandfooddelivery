@@ -9,6 +9,12 @@ const settingsSchema = new mongoose.Schema(
     address: { type: String, trim: true, default: '12 Lantern Street' },
     themeColor: { type: String, trim: true, default: '#c4512c' },
     currency: { type: String, trim: true, default: 'USD', enum: ['USD', 'PKR', 'SAR'] },
+    hours: [{
+      day: { type: Number, min: 0, max: 6 },
+      closed: { type: Boolean, default: false },
+      open: { type: String, trim: true, default: '11:00' },
+      close: { type: String, trim: true, default: '23:00' },
+    }],
   },
   { timestamps: true },
 );

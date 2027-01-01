@@ -5,6 +5,7 @@ import { fetchCustomer, fetchGuestMessages, sendGuestMessage, updateCustomer } f
 import { socket } from '../lib/socket'
 import { errorMessage } from '../api/client'
 import { Field } from '../components/Layout'
+import { HouseHours } from '../components/HouseHours'
 import { BusyOverlay, ButtonBusy, PageSpinner } from '../components/Spinner'
 import { displayOrderNumber, mediaUrl, money, when } from '../lib/format'
 import { markGuestNotesRead, pushGuestOrderNote, readGuestNotes } from '../lib/guestNotes'
@@ -119,7 +120,9 @@ export function GuestDashboardPage() {
         <Link className={btn} to="/menu">{t('browseTheMenu')}</Link>
         <Link to="/guest/orders">{t('yourOrders')}</Link>
         <Link to="/guest/profile">{t('editProfile')}</Link>
+        <Link to="/guest/hours">{t('timetable')}</Link>
       </div>
+      <HouseHours />
       <section className={stack}>
         <h3 className="font-serif text-2xl font-medium">{t('latestTickets')}</h3>
         {status === 'loading' && mine.length === 0 ? (

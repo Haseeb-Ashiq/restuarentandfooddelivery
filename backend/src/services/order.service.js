@@ -8,6 +8,8 @@ const { salePriceForMenu } = require('./menuPrice');
 const redisClient = require('../utils/redis');
 const { emitOrderEvent, emitTableEvent } = require('../utils/socket');
 const { enqueueDeliveryOtpEmail } = require('../queues/email.queue');
+const { assertPaidIntent } = require('./payment.service');
+const { assertDeliveryOpen } = require('../utils/hours');
 
 const DELIVERY_STATUSES = ['pending', 'preparing', 'ready', 'dispatch', 'delivered', 'completed', 'cancelled'];
 const SERVICE_STATUSES = ['pending', 'preparing', 'ready', 'served', 'completed', 'cancelled'];
@@ -205,14 +207,16 @@ async function priceOrderItems(items) {
 }
 
 async function createOrder(payload) {
-  const { items, customer, table, orderType, guestName, guestPhone, deliveryAddress, paymentMethod } = payload;
-  const PAYMENT_METHODS = ['cod', 'jazzcash'];
+  const { items, customer, table, orderType, guestName, guestPhone, deliveryAddress, paymentMethod, paymentIntentId } = payload;
+  const DELIVERY_PAYMENTS = ['cod', 'jazzcash', 'stripe'];
+  const WALK_PAYMENTS = ['cash', 'stripe'];
 
   if (!Array.isArray(items) || items.length === 0) {
     fail('Add at least one dish before placing the order.', 400);
   }
 
   if (orderType === 'delivery') {
+    await assertDeliveryOpen();
     if (!customer) {
       fail('Sign in with a registered guest profile to place an online order.', 401);
     }
@@ -223,15 +227,20 @@ async function createOrder(payload) {
     if (!guestName?.trim() || !guestPhone?.trim() || !deliveryAddress?.line1?.trim() || !deliveryAddress?.city?.trim()) {
       fail('Delivery orders need a name, phone, street address, and city.', 400);
     }
-    if (!PAYMENT_METHODS.includes(paymentMethod)) {
-      fail('Choose cash on delivery or JazzCash / Mastercard.', 400);
+    if (!DELIVERY_PAYMENTS.includes(paymentMethod)) {
+      fail('Choose cash on delivery or card payment.', 400);
     }
+  } else if (paymentMethod && !WALK_PAYMENTS.includes(paymentMethod)) {
+    fail('Choose cash on walk or card payment.', 400);
   }
 
   const bookedTableId = orderType === 'dine-in' ? table : undefined;
   if (bookedTableId) await occupyTable(bookedTableId);
 
   const pricedItems = await priceOrderItems(items);
+  if (paymentMethod === 'stripe') {
+    await assertPaidIntent({ paymentIntentId, items });
+  }
 
   let order;
   try {
@@ -248,7 +257,9 @@ async function createOrder(payload) {
         city: deliveryAddress.city.trim(),
         notes: deliveryAddress.notes?.trim(),
       } : undefined,
-      paymentMethod: orderType === 'delivery' ? paymentMethod : undefined,
+      paymentMethod: paymentMethod || undefined,
+      paymentStatus: paymentMethod === 'stripe' ? 'paid' : 'unpaid',
+      stripePaymentIntentId: paymentMethod === 'stripe' ? paymentIntentId : undefined,
       items: pricedItems,
       subtotal: pricedItems.reduce((sum, item) => sum + (item?.unitPrice * item?.quantity), 0),
       statusHistory: [{ status: 'pending', at: new Date() }],
@@ -438,4 +449,5 @@ module.exports = {
   canDeliveryBoySee,
   isOpenOffer,
   riderHasActiveRun,
+  priceOrderItems,
 };

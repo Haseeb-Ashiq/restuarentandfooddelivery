@@ -6,6 +6,7 @@ import { Field } from '../components/Layout'
 import { LanguageSwitcher } from '../components/LanguageSwitcher'
 import { Logo } from '../components/Logo'
 import { OrderItems } from '../components/OrderItems'
+import { HouseHours } from '../components/HouseHours'
 import { AdminSalesPanel } from '../components/SalesCharts'
 import { BusyOverlay, ButtonBusy, PageSpinner, Spinner } from '../components/Spinner'
 import { displayOrderNumber, money, refName, when } from '../lib/format'
@@ -115,6 +116,7 @@ export function DashboardPage() {
         <p className={muted}>{t(roleCopyKey(role))}</p>
       </div>
       {error && <p className={alert}>{error}</p>}
+      <HouseHours />
       {catalogStatus === 'loading' && menus.length === 0 && tables.length === 0 ? (
         <PageSpinner label={t('loadingFloor')} />
       ) : (
